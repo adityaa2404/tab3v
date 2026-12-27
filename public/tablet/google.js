@@ -1,13 +1,39 @@
 (function (local) {
   'use strict';
 
+  // Keep one range in this tab. Month grid taps share the same request and data.
+  var saved;
+  var pending;
+  var showCalendar;
+
+  function readCalendar(url, force, get, show) {
+    if (pending && pending.url === url) {
+      pending.show = show;
+      return;
+    }
+    if (!force && saved && saved.url === url && Date.now() - saved.at < 60000) {
+      show(null, saved.reply, saved.at);
+      return;
+    }
+    var request = { url: url, show: show };
+    pending = request;
+    get(url, false, function (error, reply) {
+      if (pending !== request) { return; }
+      pending = null;
+      var at = Date.now();
+      saved = !error && reply && reply.status === 'connected' && Array.isArray(reply.items) ?
+        { url: url, reply: reply, at: at } : null;
+      request.show(error, reply, at);
+    });
+  }
+
   local.google = function (status, list, from, to, month, selected, get, row, button, dateAt, timeAt) {
     var calendar = typeof from === 'number';
     var name = calendar ? 'Google Calendar' : 'Google Drive';
     var url = '/api/google/' + (calendar ? 'calendar?from=' + from + '&to=' + (month ? from + 42 * local.day : to) : 'drive');
     var label = document.createElement('span');
     var results = document.createElement('div');
-    var refresh = button('Refresh', update);
+    var refresh = button('Refresh', function () { update(true); });
     var messages = {
       disconnected: 'Connect in laptop Admin',
       reauthorize: 'Reconnect in laptop Admin',
@@ -57,28 +83,39 @@
       }
       results.appendChild(row(item.name, 'Google Drive' + (item.modified ? ' · ' + item.modified.slice(0, 10) : ''), open));
     }
-    function update() {
-      refresh.disabled = true;
-      label.textContent = name + ' · Checking… ';
+    function show(error, reply, at) {
+      if (!document.documentElement.contains(status)) { return; }
+      var detail;
+      refresh.disabled = false;
       results.textContent = '';
       marked.forEach(function (cell) { cell.className = cell.className.replace(' has-draft', ''); });
       marked = [];
-      get(url, false, function (error, reply) {
-        var detail;
-        refresh.disabled = false;
-        if (!document.documentElement.contains(status)) { return; }
-        if (error || !reply || reply.status !== 'connected' || !Array.isArray(reply.items)) {
-          detail = error || (reply && messages[reply.status]) || 'Unavailable';
-        } else {
-          reply.items.forEach(function (item) { if (item) { (calendar ? event : file)(item); } });
-          detail = calendar ? 'Read only' : 'App files';
-          if (!reply.items.length) { detail = calendar ? 'No events' : 'No shared files yet'; }
-          if (reply.truncated) { detail += ' · First 300 only'; }
-          detail += ' · Updated ' + timeAt(Date.now());
-        }
-        label.textContent = name + ' · ' + detail + ' ';
-      });
+      if (error || !reply || reply.status !== 'connected' || !Array.isArray(reply.items)) {
+        detail = error || (reply && messages[reply.status]) || 'Unavailable';
+      } else {
+        reply.items.forEach(function (item) { if (item) { (calendar ? event : file)(item); } });
+        detail = calendar ? 'Read only' : 'App files';
+        if (!reply.items.length) { detail = calendar ? 'No events' : 'No shared files yet'; }
+        if (reply.truncated) { detail += ' · First 300 only'; }
+        detail += ' · Updated ' + timeAt(at || Date.now());
+      }
+      label.textContent = name + ' · ' + detail + ' ';
     }
-    update();
+    function update(force) {
+      refresh.disabled = true;
+      label.textContent = name + ' · Checking… ';
+      if (calendar) {
+        readCalendar(url, force, get, show);
+      } else {
+        get(url, false, show);
+      }
+    }
+    if (calendar) { showCalendar = show; }
+    update(false);
+  };
+  local.google.reset = function () {
+    saved = pending = null;
+    if (showCalendar) { showCalendar('Pair tablet first'); }
+    showCalendar = null;
   };
 }(window.StudyDeckLocal));

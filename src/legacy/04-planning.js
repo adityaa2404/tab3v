@@ -173,8 +173,8 @@
         field('location', 'Location', current.location), field('notes', 'Notes', current.notes, 'textarea')
       ].concat(ui.links(current)), item);
     }
-    function monthGrid(start, month, selected, items) {
-      var grid = node('div', 'work-calendar-grid');
+    function monthGrid(start, month, selected, items, today) {
+      var grid = node('div', 'month-grid');
       var stamp;
       var date;
       var i;
@@ -182,15 +182,17 @@
       for (i = 0; i < 42; i += 1) {
         stamp = start + i * local.day;
         date = local.dateAt(stamp);
-        append(grid, dayButton(date, selected, month, items, stamp));
+        append(grid, dayButton(date, selected, month, items, stamp, date === today));
       }
       return grid;
     }
-    function dayButton(value, selected, month, items, stamp) {
+    function dayButton(value, selected, month, items, stamp, today) {
       var present = items.some(function (entry) { return entry.start < stamp + local.day && entry.end > stamp; });
       var control = button(String(Number(value.slice(8))), function () { filters.calendarDate = value; ui.redraw(); },
         (value === selected ? 'is-selected ' : '') + (value.slice(0, 7) !== month ? 'muted-day ' : '') + (present ? 'has-draft' : ''));
+      control.swipeTile = true;
       control.setAttribute('aria-label', value + (present ? ', draft scheduled' : ''));
+      if (today) { control.setAttribute('aria-current', 'date'); }
       return control;
     }
     function calendar(target, now) {
@@ -223,9 +225,6 @@
         return { item: item, start: item.start, end: item.end };
       }) : occurrences(from, to);
       var list = node('section', 'work-section');
-      if (calendarMode !== 'archived') {
-        google(cloud, list, calendarMode === 'month' ? gridStart : from, to, calendarMode === 'month', selected);
-      }
       entries.forEach(function (entry) {
         var dateText = local.dateAt(entry.start);
         var timeLabel = entry.item.allDay ? 'All day' : local.timeAt(entry.start) + ' – ' + local.timeAt(entry.end);
@@ -237,7 +236,10 @@
       });
       if (!entries.length) { append(list, empty('No local drafts in this view.')); }
       append(target, calendarMode === 'month' ? ui.split(append(node('section', 'work-section'), heading(month),
-        monthGrid(gridStart, month, selected, occurrences(gridStart, gridStart + 42 * local.day))), list) : list);
+        monthGrid(gridStart, month, selected, occurrences(gridStart, gridStart + 42 * local.day), local.dateAt(now))), list) : list);
+      if (calendarMode !== 'archived') {
+        google(cloud, list, calendarMode === 'month' ? gridStart : from, to, calendarMode === 'month', selected);
+      }
     }
 
     function resourceEditor(item) {

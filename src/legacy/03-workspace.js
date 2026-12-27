@@ -79,7 +79,7 @@
       subjects: '', archivedSubjects: false, archivedTopics: false,
       studyPeriod: 'today', studyMode: '', studyRank: 'subjects', historyArchived: false,
       tasks: 'today', taskSearch: '', taskPriority: '', taskSubject: '', taskViewId: '',
-      calendar: 'agenda', calendarDate: '', resourceView: 'all', resourceSearch: ''
+      calendar: 'month', calendarDate: '', resourceView: 'all', resourceSearch: ''
     };
     var launchData = { pomodoro: {}, free: {} };
     var pendingSetup = '';

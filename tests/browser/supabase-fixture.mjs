@@ -18,9 +18,13 @@ async function googleRequest(url, options) {
   }
   if (url.endsWith('/userinfo')) return Response.json({ sub: 'browser-test' });
   if (url.includes('primary/events')) {
-    const start = new URL(url).searchParams.get('timeMin');
-    return Response.json({ items: [{ summary: 'Study <event>', start: { dateTime: start },
-      end: { dateTime: new Date(Date.parse(start) + 3600000).toISOString() } }] });
+    const range = new URL(url).searchParams;
+    const start = '2026-12-28T10:00:00+05:30';
+    const end = '2026-12-28T11:00:00+05:30';
+    const visible = Date.parse(end) > Date.parse(range.get('timeMin')) &&
+      Date.parse(start) < Date.parse(range.get('timeMax'));
+    return Response.json({ items: visible ? [{ summary: 'Study <event>', start: { dateTime: start },
+      end: { dateTime: end } }] : [] });
   }
   return Response.json({ files: [{ name: 'Study guide.pdf', id: 'guide', modifiedTime: new Date().toISOString() }] });
 }

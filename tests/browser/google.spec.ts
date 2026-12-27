@@ -30,6 +30,7 @@ test('separate consent on laptop, paired reads and disconnect on tablet', async 
   const code = await page.locator('output').innerText();
   const screen = await browser.newPage({ baseURL, viewport: { width: 1024, height: 479 } });
   try {
+    await screen.clock.setFixedTime(new Date('2026-12-28T10:00:00+05:30'));
     await screen.goto('/');
     await screen.getByRole('button', { name: 'Pair tablet' }).click();
     const dialog = screen.getByRole('dialog', { name: 'Tablet pairing' });
@@ -37,8 +38,27 @@ test('separate consent on laptop, paired reads and disconnect on tablet', async 
     await dialog.getByLabel('Tablet name').fill('Google browser test');
     await dialog.getByRole('button', { name: 'Pair', exact: true }).click();
     await expect(dialog.getByRole('status')).toContainText('Paired as');
+    let calendarReads = 0;
+    screen.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/google/calendar') calendarReads++;
+    });
     await screen.goto('/#calendar');
-    await expect(screen.getByText('Study <event>', { exact: true })).toBeVisible();
+    const calendar = screen.locator('#work-calendar');
+    const today = calendar.getByRole('button', { name: '2026-12-28' });
+    const event = calendar.getByText('Study <event>', { exact: true });
+    await expect(calendar.getByRole('button', { name: 'Month', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(today).toHaveAttribute('aria-current', 'date');
+    await expect(today).toHaveCSS('background-image', /radial-gradient.*rgb\(74, 222, 128\)/);
+    await expect(event).toBeVisible();
+    await calendar.getByRole('button', { name: '2026-12-29' }).click();
+    await expect(event).toHaveCount(0);
+    await expect(today).toHaveAttribute('aria-current', 'date');
+    await today.click();
+    await expect(event).toBeVisible();
+    expect(calendarReads).toBe(1);
+    await calendar.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(event).toBeVisible();
+    await expect.poll(() => calendarReads).toBe(2);
     await screen.goto('/#drive');
     await expect(screen.getByText('Study guide.pdf', { exact: true })).toBeVisible();
     await page.goto('/admin');

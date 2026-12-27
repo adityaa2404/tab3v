@@ -133,6 +133,7 @@
         setLoading(false);
         if (reply === 200 || reply === 401) {
           session = null;
+          if (window.StudyDeckLocal.google) { window.StudyDeckLocal.google.reset(); }
           lastStatus = 'Not paired';
           message.textContent = 'Tablet unpaired.';
           displaySession();
