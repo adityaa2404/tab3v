@@ -1,0 +1,38 @@
+{
+  "name": "studydeck",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "^22.0.0 || ^24.0.0 || ^26.0.0"
+  },
+  "scripts": {
+    "predev": "npm run build:workspace",
+    "dev": "next dev --hostname 127.0.0.1",
+    "prebuild": "npm run build:workspace",
+    "build": "next build",
+    "build:workspace": "node scripts/build-workspace.mjs",
+    "start": "next start --hostname 127.0.0.1",
+    "start:lan": "node scripts/start-lan.mjs",
+    "precheck:legacy": "npm run build:workspace",
+    "check:legacy": "node scripts/check-legacy.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:sql": "node --test tests/sql/*.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "acorn": "8.19.2",
+    "terser": "5.51.4",
+    "typescript": "6.0.3"
+  }
+}

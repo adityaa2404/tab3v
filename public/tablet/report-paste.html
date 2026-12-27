@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paste compatibility report | StudyDeck</title>
+  <link rel="stylesheet" href="/tablet/styles.css">
+</head>
+<body>
+  <main class="layout">
+    <header class="page-header">
+      <a class="home" href="/tablet/index.html">StudyDeck</a>
+      <h1>Paste compatibility report</h1>
+    </header>
+    <section class="card" aria-labelledby="report-label">
+      <label id="report-label" for="report">Device report</label>
+      <p class="note">Paste the report you copied from the compatibility page, then send it to the laptop.</p>
+      <textarea id="report" class="diagnostic-text" rows="14" spellcheck="false"></textarea>
+      <div class="controls">
+        <button class="button primary" type="button" id="send-report" data-source="paste">Send Report to Laptop</button>
+        <a class="button" href="/tablet/compatibility.html">Back to compatibility checks</a>
+      </div>
+      <p class="result-line" id="report-transfer-status" role="status"></p>
+      <noscript><p>Enable JavaScript to send the report.</p></noscript>
+    </section>
+  </main>
+  <script src="/tablet/report-transfer.js"></script>
+</body>
+</html>

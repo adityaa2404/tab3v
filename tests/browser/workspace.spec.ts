@@ -1,0 +1,489 @@
+import { expect, test, type Page } from '@playwright/test';
+
+function controls(page: Page) {
+  const dialog = page.locator('#work-editor');
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click();
+  async function panel(id: string) {
+    await page.evaluate(hash => { location.hash = hash; }, id);
+    await expect(page.locator('#work-' + id + ' button').first()).toBeVisible();
+  }
+  async function save() {
+    await dialog.locator('[type=submit]').click();
+    await expect(dialog).toBeHidden({ timeout: 2500 });
+  }
+  return { dialog, click, panel, save };
+}
+
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', error => { throw error; });
+  await page.setViewportSize({ width: 1024, height: 479 });
+});
+
+test('M3 localStorage fallback saves without affecting other keys', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+    Object.defineProperty(window, 'webkitIndexedDB', { value: undefined });
+    localStorage.setItem('another-app', 'original');
+  });
+  const { click, dialog, save } = controls(page);
+  await page.goto('/');
+  await expect(page.locator('#work-local-state')).toContainText('localStorage');
+  await click('Quick Start Free Timer');
+  await save();
+  await click('Pause');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('another-app'))).toBe('original');
+  await expect(dialog).toBeHidden();
+});
+
+test('workspace fits the tablet in landscape and portrait', async ({ page }) => {
+  const { panel } = controls(page);
+  await page.goto('/');
+  for (const [width, height] of [[1024,479], [800,480], [479,1024], [360,640]]) {
+    await page.setViewportSize({ width, height });
+    for (const id of ['dashboard','study','pomodoro','timer','subjects','tasks','calendar','drive']) {
+      await panel(id);
+      if (id === 'calendar') await page.getByRole('button', { name: 'Month', exact: true }).click();
+      const view = page.locator('#deck-view');
+      expect.soft(await view.evaluate(el => el.scrollWidth - el.clientWidth), id + ' at ' + width).toBeLessThanOrEqual(1);
+      if (width === 1024 && process.env.STUDYDECK_CAPTURE) {
+        await page.screenshot({ path: 'test-results/' + id + '.png' });
+      }
+    }
+  }
+});
+
+test('M3–4 subject and topic persist, tracked Pomodoro resumes after reload and saves once', async ({ page }) => {
+  const { click, panel, dialog, save } = controls(page);
+  await page.goto('/#subjects');
+  await click('Add subject');
+  await dialog.getByLabel('Subject name').fill('Compilers');
+  await save();
+  await click('Add topic');
+  await dialog.getByLabel('Topic name').fill('Parsing');
+  await save();
+  await page.reload();
+  await page.getByRole('button', { name: /Compilers/ }).click();
+  await expect(page.getByText('Parsing', { exact: true })).toBeVisible();
+  await click('Start Focus');
+  await dialog.getByLabel('Topic', { exact: true }).selectOption({ label: 'Parsing' });
+  await save();
+  await click('Pause');
+  await page.reload();
+  await click('Resume');
+  await click('Stop & Save');
+  await click('History');
+  await expect(page.locator('#work-study')).toContainText('Compilers');
+  await expect(page.locator('#work-study')).toContainText('Parsing');
+  await panel('timer');
+  await click('Start');
+  await save();
+  await click('Lap');
+  await expect(page.getByText('Lap 1', { exact: true })).toBeVisible();
+  await click('Stop & Save');
+});
+
+test('M5 task creation, completion, search, archive and restore survive reload', async ({ page }) => {
+  const { click, dialog, save } = controls(page);
+  page.on('dialog', message => message.accept());
+  await page.goto('/#tasks');
+  await click('Inbox');
+  await click('Add task');
+  await dialog.getByLabel('Task title').fill('Read chapter');
+  await save();
+  await page.reload();
+  await click('Inbox');
+  await click('Edit');
+  await dialog.getByLabel('Task title').fill('Read chapter 2');
+  await save();
+  await click('Complete');
+  await click('Completed');
+  await expect(page.getByText('Read chapter 2')).toBeVisible();
+  await click('Archive');
+  await click('Archived');
+  await click('Restore');
+  await click('Completed');
+  await page.getByLabel('Search tasks').fill('chapter');
+  await click('Search');
+  await expect(page.getByText('Read chapter 2')).toBeVisible();
+});
+
+test('M6–7 saves calendar drafts and resource notes and exports real JSON', async ({ page }) => {
+  const { click, dialog, panel, save } = controls(page);
+  await page.goto('/#calendar');
+  await click('New draft');
+  await dialog.getByLabel('Event title').fill('Oral exam');
+  await save();
+  await click('Day');
+  await expect(page.locator('#work-calendar')).toContainText('Oral exam');
+  await panel('drive');
+  await click('Add resource');
+  await dialog.getByLabel('Resource title').fill('Exam sheet');
+  await dialog.getByLabel('Type', { exact: true }).selectOption('note');
+  await dialog.getByLabel('Notes').fill('Chapters 4–6');
+  await save();
+  await page.reload();
+  await expect(page.locator('#work-drive')).toContainText('Chapters 4–6');
+  await click('Backups');
+  const download = page.waitForEvent('download');
+  await click('Export JSON');
+  const stream = await (await download).createReadStream();
+  let json = '';
+  for await (const chunk of stream) json += chunk;
+  const data = JSON.parse(json);
+  expect(Object.values(data.records.drafts)).toMatchObject([{ name: 'Oral exam' }]);
+  expect(Object.values(data.records.resources)).toMatchObject([{ name: 'Exam sheet' }]);
+  expect(data.outbox).toBeUndefined();
+  const restored = await page.context().browser()!.newPage();
+  try {
+    await restored.goto(new URL('/#drive', page.url()).href);
+    const restore = controls(restored);
+    await restore.click('Backups');
+    await restore.click('Restore from JSON');
+    await restore.dialog.getByLabel('Backup JSON').fill(json);
+    await restore.click('Preview restore');
+    await expect(restore.dialog).toContainText('2 new records');
+    await restore.click('Merge new records');
+    await expect(restore.dialog).toBeHidden();
+    await restore.click('All resources');
+    await expect(restored.locator('#work-drive')).toContainText('Chapters 4–6');
+    await restore.panel('calendar');
+    await expect(restored.locator('#work-calendar')).toContainText('Oral exam');
+  } finally {
+    await restored.close();
+  }
+});
+
+test('fullscreen leaves the first tap available and centers the timer and dashboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('/#pomodoro');
+  const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap();
+  const title = page.locator('#immersive-name');
+  await tap('Focus display');
+  await expect(title).toHaveText('Pomodoro');
+  await expect(title).toBeVisible();
+  await tap('Start');
+  const dialog = page.locator('#work-editor');
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ label: 'OS' });
+  await dialog.locator('[type=submit]').tap();
+  await tap('Pause');
+  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await tap('Resume');
+  await tap('Pause');
+  await expect(page.locator('#deck-header')).toBeHidden();
+  async function centered(id: string) {
+    const bounds = await page.locator(id).boundingBox();
+    const view = await page.locator('#deck-view').boundingBox();
+    expect(Math.abs(bounds!.y + bounds!.height / 2 - view!.y - view!.height / 2)).toBeLessThan(6);
+  }
+  await centered('#work-pomodoro');
+  await tap('History');
+  await expect(page).toHaveURL(/#study$/);
+  await expect(title).toHaveText('Study Overview');
+  await page.goto('/#dashboard');
+  if (!(await title.isVisible())) await tap('Fullscreen');
+  await expect(title).toHaveText('Dashboard');
+  await centered('#work-dashboard');
+  await tap('Study Overview');
+  await expect(page).toHaveURL(/#study$/);
+});
+
+test('Study Overview heatmap shows recorded days and filters by subject and timer mode', async ({ page }) => {
+  const { click, dialog, save } = controls(page);
+  await page.clock.setFixedTime(new Date('2026-12-27T06:30:00Z'));
+  await page.goto('/#study');
+  const heatmap = page.locator('.heatmap-wrap');
+  await expect(heatmap.getByRole('heading', { name: /Study heatmap/ })).toBeInViewport();
+  await expect(heatmap.locator('.work-heatmap span')).toHaveCount(28);
+  const subjects = heatmap.getByLabel('Heatmap subject');
+  await expect(subjects).toHaveValue('');
+
+  await click('Add study session');
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ index: 1 });
+  const selected = await dialog.getByLabel('Subject', { exact: true }).inputValue();
+  await dialog.getByLabel('Start date').fill('2026-12-26');
+  await dialog.getByLabel('Start time').fill('23:35');
+  await dialog.getByLabel('End date').fill('2026-12-27');
+  await dialog.getByLabel('End time').fill('00:40');
+  await save();
+  await expect(heatmap.locator('span.heat-1')).toHaveAttribute('title', '2026-12-26 · 00h 25m');
+  await expect(heatmap.locator('span.heat-2')).toHaveAttribute('title', '2026-12-27 · 00h 40m');
+  await subjects.selectOption({ index: 2 });
+  await expect(heatmap.locator('span.heat-0')).toHaveCount(28);
+  await subjects.selectOption(selected);
+  await expect(heatmap.locator('span.heat-0')).toHaveCount(26);
+  await page.getByLabel('Study mode').selectOption('pomodoro');
+  await expect(heatmap.locator('span.heat-0')).toHaveCount(28);
+});
+
+test('selecting a city shows its weather icon and remembers the city after reload', async ({ page }) => {
+  const calls: string[] = [];
+  const conditions: Record<string, string[]> = {
+    Pune: ['partly', 'Partly cloudy'], Kolkata: ['cloud', 'Overcast'], Delhi: ['sun', 'Clear'], Mumbai: ['rain', 'Rain'],
+  };
+  await page.route('**/api/environment?*', async route => {
+    const city = new URL(route.request().url()).searchParams.get('city')!;
+    const [icon, condition] = conditions[city];
+    calls.push(city);
+    await route.fulfill({ json: {
+      weather: { temperature: city === 'Pune' ? 22 : 25, humidity: 65, icon, condition, wind: 17, time: '2026-01-01T16:30',
+        sunrise: '2026-01-01T06:10', sunset: '2026-01-01T18:09' },
+      air: { aqi: 53, category: 'Moderate', time: '2026-01-01T16:00' }
+    } });
+  });
+  await page.goto('/#dashboard');
+  const picker = page.getByLabel('Weather city');
+  await picker.selectOption({ label: 'Pune' });
+  const dashboard = page.locator('#work-dashboard');
+  await expect(dashboard).toContainText('22 °C');
+  await expect(dashboard).toContainText('06:10 / 18:09');
+  await expect(dashboard.locator('.sky-status')).toContainText('Partly cloudy');
+  await expect(dashboard.locator('.sky-status')).toContainText('17 km/h');
+  await expect(dashboard.locator('.sky-status img').first()).toHaveAttribute('src', '/tablet/sky/partly.svg');
+  await expect.poll(() => dashboard.locator('img').evaluateAll(items => items.every(img => img instanceof HTMLImageElement && img.naturalWidth > 0))).toBe(true);
+  await expect(dashboard).toContainText('Moderate');
+  for (const city of ['Kolkata', 'Delhi', 'Mumbai']) {
+    await picker.selectOption({ label: city });
+    const condition = dashboard.locator('.sky-status');
+    await expect(condition).toContainText(conditions[city][1]);
+    const icon = condition.locator('img').first();
+    await expect(icon).toHaveAttribute('src', '/tablet/sky/' + conditions[city][0] + '.svg');
+    await expect.poll(() => icon.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(dashboard).toContainText('25 °C');
+  await page.reload();
+  await expect(picker).toHaveValue('Mumbai');
+  await expect(dashboard).toContainText('25 °C');
+  expect(calls).toEqual(['Pune', 'Kolkata', 'Delhi', 'Mumbai', 'Mumbai']);
+});
+
+test('M8 dashboard uses saved coordinates only on refresh and labels gateway failures', async ({ page }) => {
+  const { click, save, dialog } = controls(page);
+  let calls = 0;
+  await page.route('**/api/environment?*', async route => {
+    calls++;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto('/#dashboard');
+  await click('Environment settings');
+  await dialog.getByLabel('Location label').fill('Study room');
+  await dialog.getByLabel('Latitude').fill('18.52');
+  await dialog.getByLabel('Longitude').fill('73.86');
+  await save();
+  await page.reload();
+  await expect(page.locator('#work-dashboard')).toContainText('Study room');
+  expect(calls).toEqual(0);
+  await click('Refresh weather');
+  await expect(page.locator('#work-dashboard')).toContainText('Pair tablet first');
+  expect(calls).toEqual(1);
+});
+
+test('LAN shows a measured speed on entry and reuses it across reload during cooldown', async ({ page }) => {
+  let downloads = 0;
+  await page.route('**/api/network/download?*', async route => {
+    downloads++;
+    await route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(524288) });
+  });
+  await page.goto('/#dashboard');
+  const speed = page.locator('#work-dashboard .work-metric').filter({ hasText: 'Wi-Fi speed' });
+  await expect(speed).toContainText(/\d+\.\d Mbps/);
+  expect(parseFloat(await speed.locator('strong').innerText())).toBeGreaterThan(0);
+  const result = await speed.locator('strong').innerText();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeDisabled();
+  await expect(retry).toHaveCSS('background-color','rgb(52, 52, 52)');
+  await expect(page.locator('#work-dashboard')).not.toContainText(/Retry in|Gateway latency/);
+  await page.reload();
+  await expect(speed).toContainText(result);
+  await expect(page.locator('#work-dashboard')).toContainText('Reachable');
+  expect(downloads).toBe(1);
+  await page.clock.install();
+  await page.clock.fastForward(31000);
+  await expect(retry).toBeEnabled();
+  await expect(retry).toHaveCSS('background-color','rgb(245, 245, 245)');
+  expect(downloads).toBe(1);
+  await retry.click();
+  await expect.poll(() => downloads).toBe(2);
+});
+
+test('LAN rejects a partial download even when the gateway responds', async ({ page }) => {
+  await page.route('**/api/network/download?*', route => route.fulfill({ body: Buffer.alloc(512) }));
+  await page.goto('/#dashboard');
+  const dashboard = page.locator('#work-dashboard');
+  await expect(dashboard).toContainText('Throughput unavailable');
+  await expect(dashboard).toContainText('Reachable');
+  await expect(dashboard).not.toContainText('Mbps');
+});
+
+test('breathing break cues, sound controls, completion and early dismissal', async ({ page }) => {
+  const audio: string[] = [];
+  await page.clock.install();
+  page.on('request', request => { if (request.url().endsWith('/breathe.mp3')) audio.push(request.url()); });
+  await page.goto('/#dashboard');
+  const start = page.getByRole('button', { name: /Start breathing break/ });
+  await expect(start).toBeVisible();
+  expect(audio).toHaveLength(0);
+  await start.tap();
+  const guide = page.getByRole('dialog', { name: 'Breathing break' });
+  await expect(guide).toContainText('Breathe in');
+  await expect.poll(() => audio.length).toBeGreaterThan(0);
+  await guide.getByRole('button', { name: 'Mute music', exact: true }).tap();
+  await expect(guide).toContainText('Unmute music');
+  await page.clock.fastForward(4800);
+  await expect(guide).toContainText('Breathe out');
+  await page.clock.fastForward(57000);
+  await expect(guide).toContainText('Complete');
+  await guide.getByRole('button', { name: 'Done' }).tap();
+  await expect(guide).toHaveCount(0);
+  await start.tap();
+  const duration = guide.getByLabel('Duration');
+  await duration.selectOption('3');
+  await expect(guide).toContainText('03:00');
+  await duration.selectOption('10');
+  await expect(guide).toContainText('10:00');
+  await duration.selectOption('5');
+  await page.clock.fastForward(61500);
+  await expect(guide).toContainText(/03:5[78]/);
+  await expect(guide).not.toContainText('Complete');
+  await guide.getByRole('button', { name: 'End break' }).tap();
+  await expect(guide).toHaveCount(0);
+});
+
+test('Pomodoro and Free Timer flip changed digits and respect reduced motion', async ({ page }) => {
+  const { dialog, save, click, panel } = controls(page);
+  await page.clock.install({ time: new Date('2026-12-27T05:29:57Z') });
+  await page.clock.pauseAt(new Date('2026-12-27T05:30:00Z'));
+  await page.goto('/#pomodoro');
+  const timer = page.getByRole('timer');
+  await click('Start');
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ index: 1 });
+  await dialog.getByLabel('Focus minutes').fill('1');
+  await save();
+  await expect(timer).toHaveAttribute('aria-label', '00:01:00');
+  await page.clock.runFor(1000);
+  await expect(timer).toHaveAttribute('aria-label', '00:00:59');
+  await expect(timer.locator('.is-flipping')).toHaveCount(3);
+  await expect(timer.locator('.is-flipping .flap-top.flap-hinge').last()).toHaveCSS('animation-name', 'fold-old-top');
+  await page.clock.runFor(400);
+  await expect(timer.locator('.is-flipping')).toHaveCount(0);
+
+  await panel('timer');
+  await click('Start');
+  await save();
+  await expect(timer).toHaveAttribute('aria-label', '00:00:00');
+  await page.clock.runFor(1600);
+  await expect(timer).toHaveAttribute('aria-label', '00:00:01');
+  await expect(timer.locator('.is-flipping')).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.runFor(1000);
+  await expect(timer).toHaveAttribute('aria-label', '00:00:02');
+  await expect(timer.locator('.is-flipping')).toHaveCount(0);
+  await page.clock.fastForward(360000000);
+  await expect(timer).toHaveAttribute('aria-label', '100:00:02');
+  await expect(timer.locator('.clock-flap')).toHaveCount(7);
+  await click('Stop & Save');
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await click('Countdown');
+  await click('Start');
+  await dialog.getByLabel('Countdown hours').fill('1000');
+  await dialog.getByLabel('Countdown minutes').fill('0');
+  await save();
+  await expect(timer).toHaveAttribute('aria-label', '1000:00:00');
+  await page.clock.runFor(1000);
+  await expect(timer).toHaveAttribute('aria-label', '999:59:59');
+  await expect(timer.locator('.clock-flap')).toHaveCount(7);
+  await expect(timer.locator('.is-flipping')).toHaveCount(7);
+});
+
+test('Pomodoro skips ready and paused breaks without losing focus credit', async ({ page }) => {
+  const { dialog, save, click } = controls(page);
+  await page.clock.install();
+  await page.goto('/#pomodoro');
+  const pomodoro = page.locator('#work-pomodoro');
+  const completed = pomodoro.locator('.work-metric .work-number');
+  const skip = pomodoro.getByRole('button', { name: 'Skip break', exact: true });
+  await expect(skip).toHaveCount(0);
+  await click('Start');
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ index: 1 });
+  await dialog.getByLabel('Focus minutes').fill('1');
+  await dialog.getByLabel('Sessions before long break').fill('2');
+  await dialog.getByLabel('Ring on completion').uncheck();
+  await save();
+  await page.clock.fastForward(61000);
+  await expect(pomodoro).toContainText('Short break · Ready · Cycle 1');
+  await skip.tap();
+  await expect(pomodoro).toContainText('Focus · Ready · Cycle 1');
+  await expect(completed).toHaveText('1');
+  await expect(skip).toHaveCount(0);
+  await page.reload();
+  await expect(pomodoro).toContainText('Focus · Ready · Cycle 1');
+
+  await click('Start');
+  await expect(dialog.getByLabel('Phase')).toHaveValue('focus');
+  await save();
+  await page.clock.fastForward(61000);
+  await expect(pomodoro).toContainText('Long break · Ready');
+  await skip.tap();
+  await expect(pomodoro).toContainText('Focus · Ready');
+  await expect(completed).toHaveText('2');
+
+  await click('Start');
+  await dialog.getByLabel('Phase').selectOption('short');
+  await save();
+  await expect(skip).toBeVisible();
+  await page.clock.runFor(1500);
+  await click('Pause');
+  await expect(pomodoro).toContainText('Short break · paused');
+  await skip.tap();
+  await expect(pomodoro).toContainText('Focus · Ready');
+  await expect(completed).toHaveText('2');
+  await expect(skip).toHaveCount(0);
+});
+
+test('a Pomodoro finish rings three times, a muted countdown still shows its alert', async ({ page }) => {
+  const { dialog, save, click, panel } = controls(page);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const actual = window.Audio;
+    const tones: HTMLAudioElement[] = [];
+    Object.assign(window, { tones });
+    window.Audio = function (url: string) {
+      const sound = new actual(url);
+      if (url.endsWith('complete.wav')) {
+        sound.addEventListener('playing', () => tones.push(sound));
+      }
+      return sound;
+    } as unknown as typeof Audio;
+  });
+  const toneCount = () => page.evaluate(() => (window as any).tones.length);
+  await page.goto('/#pomodoro');
+  await click('Start');
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ index: 1 });
+  await dialog.getByLabel('Focus minutes').fill('1');
+  await expect(dialog.getByLabel('Ring on completion')).toBeChecked();
+  await dialog.getByRole('button', { name: 'Test chime' }).tap();
+  await expect.poll(toneCount).toBe(1);
+  await expect.poll(() => page.evaluate(() => (window as any).tones[0].ended)).toBe(true);
+  await save();
+  await click('Pause');
+  await click('Resume');
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(page.locator('#work-notice')).toContainText('Pomodoro complete');
+  await expect.poll(toneCount).toBe(2);
+  await panel('timer');
+  await click('Countdown');
+  await click('Start');
+  await dialog.getByLabel('Countdown minutes').fill('0');
+  await dialog.getByLabel('Countdown seconds').fill('3');
+  await dialog.getByLabel('Ring on completion').uncheck();
+  await save();
+  await click('Pause');
+  await click('Resume');
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect(page.locator('#work-notice')).toContainText('Countdown complete');
+  expect(await toneCount()).toBe(2);
+});

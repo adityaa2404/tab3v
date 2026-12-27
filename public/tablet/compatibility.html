@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tablet compatibility | StudyDeck</title>
+  <link rel="stylesheet" href="/tablet/styles.css">
+</head>
+<body>
+  <main class="layout">
+    <header class="page-header">
+      <a class="home" href="/tablet/index.html">StudyDeck</a>
+      <h1>Tablet compatibility</h1>
+    </header>
+    <noscript><p class="card">Enable JavaScript to run these checks.</p></noscript>
+    <div class="columns">
+      <div class="column">
+        <section class="card" aria-labelledby="checks-heading">
+          <h2 id="checks-heading">Browser checks</h2>
+          <p class="note">Checks run on arrival. Rerun them after a connectivity change.</p>
+          <dl class="results">
+            <dt>IndexedDB</dt><dd id="indexeddb" data-state="pending">Waiting</dd>
+            <dt>localStorage</dt><dd id="local-storage" data-state="pending">Waiting</dd>
+            <dt>Storage mode</dt><dd id="storage-mode" data-state="pending">Checking</dd>
+            <dt>JSON XHR</dt><dd id="json-xhr" data-state="pending">Waiting</dd>
+            <dt>Binary XHR</dt><dd id="binary-xhr" data-state="pending">Waiting</dd>
+          </dl>
+          <button class="button" type="button" id="run-checks">Rerun checks</button>
+        </section>
+        <section class="card" aria-labelledby="persistence-heading">
+          <h2 id="persistence-heading">Storage after reopen</h2>
+          <p class="note">Save test records, fully close the browser, then reopen this exact address. Each store reports whether a record survived.</p>
+          <dl class="results">
+            <dt>IndexedDB record</dt><dd id="indexeddb-record" data-state="pending">Checking</dd>
+            <dt>localStorage record</dt><dd id="local-record" data-state="pending">Checking</dd>
+          </dl>
+          <button class="button primary" type="button" id="save-records" disabled>Save test records</button>
+          <button class="button" type="button" id="delete-records" disabled>Delete test records</button>
+        </section>
+      </div>
+      <div class="column">
+        <section class="card" aria-labelledby="touch-heading">
+          <h2 id="touch-heading">Touch and swipe</h2>
+          <p class="note">Swipe left inside the test area, then right. Scroll vertically as you normally would.</p>
+          <div class="swipe-area" id="swipe-area">
+            <p id="swipe-first" class="swipe-panel">Swipe left to continue</p>
+            <p id="swipe-second" class="swipe-panel is-hidden">Swipe right to return</p>
+          </div>
+          <div class="controls">
+            <button class="button" type="button" id="swipe-prev" disabled>Previous</button>
+            <button class="button" type="button" id="swipe-next">Next</button>
+          </div>
+          <p class="result-line" id="touch-result" data-state="pending">Waiting for a gesture</p>
+        </section>
+        <section class="card" aria-labelledby="timer-heading">
+          <h2 id="timer-heading">Timer and audio</h2>
+          <button class="button" type="button" id="start-timer">Start 5-second timer</button>
+          <p class="result-line" id="timer-result" data-state="pending">Waiting</p>
+          <button class="button" type="button" id="play-tone">Play test tone</button>
+          <button class="button" type="button" id="heard-tone" disabled>I heard it</button>
+          <p class="result-line" id="audio-result" data-state="pending">Waiting</p>
+        </section>
+      </div>
+    </div>
+    <section class="card" aria-labelledby="report-heading">
+      <h2 id="report-heading">Device report</h2>
+      <p class="note">Send the current results to the laptop after testing. Run the gestures again after reopening the browser.</p>
+      <label for="report" class="visually-hidden">Device compatibility report</label>
+      <textarea id="report" class="diagnostic-text" readonly rows="11" spellcheck="false"></textarea>
+      <div class="controls">
+        <button class="button primary" type="button" id="send-report" data-source="compatibility">Send Report to Laptop</button>
+        <a class="button" href="/tablet/report-paste.html">Paste an existing report</a>
+      </div>
+      <p class="result-line" id="report-transfer-status" role="status"></p>
+    </section>
+    <section class="card" aria-labelledby="storage-heading">
+      <h2 id="storage-heading">Storage Inspector</h2>
+      <p class="note">Only StudyDeck diagnostic keys are shown. Usage estimates cover the displayed keys and values, in bytes.</p>
+      <div class="columns">
+        <div class="column">
+          <h3>IndexedDB</h3>
+          <pre class="storage-json" id="inspect-indexeddb">Reading diagnostic records…</pre>
+        </div>
+        <div class="column">
+          <h3>localStorage</h3>
+          <pre class="storage-json" id="inspect-local-storage">Reading diagnostic records…</pre>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="button" type="button" id="refresh-inspector" disabled>Refresh records</button>
+        <button class="button" type="button" id="export-records" disabled>Export records as JSON</button>
+        <button class="button primary" type="button" id="transfer-records" disabled>Transfer records to laptop</button>
+      </div>
+      <p class="result-line" id="storage-transfer-status" role="status"></p>
+      <div class="is-hidden" id="storage-export-container">
+        <label for="storage-export">Diagnostic records JSON</label>
+        <textarea id="storage-export" class="diagnostic-text" readonly rows="10" spellcheck="false"></textarea>
+      </div>
+    </section>
+  </main>
+  <script src="/tablet/app.js"></script>
+  <script src="/tablet/report-transfer.js"></script>
+  <script src="/tablet/compatibility.js"></script>
+</body>
+</html>

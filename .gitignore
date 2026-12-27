@@ -1,0 +1,17 @@
+/node_modules/
+/.next/
+/.npm-cache/
+/playwright-report/
+/test-results/
+/reports/
+/docs/
+/public/tablet/workspace.js
+/public/tablet/deck.css
+/public/tablet/index.html
+/supabase/.temp/
+/supabase/.branches/
+/stitch_studydeck_dark_mode_console.zip
+*.tsbuildinfo
+/next-env.d.ts
+/.env*
+!/.env.example

@@ -1,0 +1,466 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyDeck — Main Menu</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent-orange': '#E07A38',
+        'accent-sage': '#7C9A82',
+        'temp-accent': '#E07A38',
+        'aqi-good': '#7C9A82',
+        'calendar-accent': '#E07A38',
+        'heatmap-high': '#7C9A82',
+        'subj-dsa': '#60A5FA',
+        'subj-dbms': '#E07A38',
+        'subj-hld': '#A78BFA',
+        'subj-lld': '#F472B6',
+        'subj-go': '#38BDF8',
+        'subj-ai': '#7C9A82',
+        'subj-os': '#FBBF24',
+        'subj-cns': '#94A3B8',
+        'subj-oop': '#FB7185',
+        'light-primary': '#000000',
+        'light-on-primary': '#F5F5F5',
+        'light-primary-container': '#242424',
+        'light-on-primary-container': '#F5F5F5',
+        'light-secondary': '#555555',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E0E0E0',
+        'light-on-secondary-container': '#191919',
+        'light-tertiary': '#333333',
+        'light-on-tertiary': '#F5F5F5',
+        'light-tertiary-container': '#777777',
+        'light-on-tertiary-container': '#060606',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#F5F5F5',
+        'light-on-background': '#191919',
+        'light-surface': '#F5F5F5',
+        'light-surface-dim': '#E0E0E0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EEEEEE',
+        'light-surface-container': '#E5E5E5',
+        'light-surface-container-high': '#DCDCDC',
+        'light-surface-container-highest': '#D0D0D0',
+        'light-on-surface': '#191919',
+        'light-surface-variant': '#E0E0E0',
+        'light-on-surface-variant': '#555555',
+        'light-outline': '#777777',
+        'light-outline-variant': '#CCCCCC',
+        'light-inverse-surface': '#191919',
+        'light-inverse-on-surface': '#F5F5F5',
+        'light-inverse-primary': '#A0A0A0',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#F5F5F5',
+        'dark-on-primary': '#000000',
+        'dark-primary-container': '#242424',
+        'dark-on-primary-container': '#F5F5F5',
+        'dark-secondary': '#A0A0A0',
+        'dark-on-secondary': '#000000',
+        'dark-secondary-container': '#333333',
+        'dark-on-secondary-container': '#F5F5F5',
+        'dark-tertiary': '#D0D0D0',
+        'dark-on-tertiary': '#000000',
+        'dark-tertiary-container': '#666666',
+        'dark-on-tertiary-container': '#E4E4E4',
+        'dark-error': '#E07A38',
+        'dark-on-error': '#000000',
+        'dark-error-container': '#3B1D0A',
+        'dark-on-error-container': '#F5F5F5',
+        'dark-background': '#000000',
+        'dark-on-background': '#F5F5F5',
+        'dark-surface': '#000000',
+        'dark-surface-dim': '#000000',
+        'dark-surface-bright': '#2E2E2E',
+        'dark-surface-container-lowest': '#0D0D0D',
+        'dark-surface-container-low': '#141414',
+        'dark-surface-container': '#191919',
+        'dark-surface-container-high': '#242424',
+        'dark-surface-container-highest': '#2E2E2E',
+        'dark-on-surface': '#F5F5F5',
+        'dark-surface-variant': '#242424',
+        'dark-on-surface-variant': '#A0A0A0',
+        'dark-outline': '#666666',
+        'dark-outline-variant': '#333333',
+        'dark-inverse-surface': '#F5F5F5',
+        'dark-inverse-on-surface': '#000000',
+        'dark-inverse-primary': '#555555',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Anton"', 'sans-serif'],
+        'headline': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Barlow Condensed"', 'sans-serif'],
+        'body': ['"Roboto"', 'sans-serif'],
+        'label': ['"Roboto"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['108px', { lineHeight: '108px', letterSpacing: '1px', fontWeight: '400' }],
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['48px', { lineHeight: '52px', letterSpacing: '0.5px', fontWeight: '400' }],
+        'display-md': ['40px', { lineHeight: '44px', letterSpacing: '0.5px', fontWeight: '400' }],
+        'display-md-mobile': ['32px', { lineHeight: '36px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '24px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-surface font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-[1024px] flex flex-col justify-between p-page-margin max-w-[1024px] mx-auto" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Top Navigation & Sync Status -->
+    <header class="flex items-center justify-between border-b border-dark-outline-variant pb-gutter-sm">
+      <div class="flex items-center">
+        <a href="../main-menu/MainMenu.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Home menu" class="inline-flex items-center justify-center w-11 h-11 rounded bg-dark-surface-container text-dark-on-surface hover:bg-dark-surface-container-high mr-gutter-md">
+          <span class="material-symbols-outlined text-[20px]">apps</span>
+        </a>
+        <div class="flex items-baseline">
+          <span class="font-headline text-headline-md text-dark-on-surface tracking-wider uppercase mr-gutter-sm" data-design-text-token="headline-md">STUDYDECK</span>
+          <span class="font-label text-label-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">01 / 09</span>
+        </div>
+      </div>
+
+      <div class="flex items-center">
+        <button id="sync-status-btn" type="button" class="hidden sm:inline-flex items-center px-gutter-sm py-gutter-xs rounded text-label-sm font-label text-dark-on-surface-variant hover:bg-dark-surface-container tabular-nums mr-gutter-sm min-h-[44px]">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-accent-sage mr-gutter-xs"></span>
+          <span id="sync-label" data-design-text-token="label-sm">SYNCED · BAT 84%</span>
+        </button>
+        <span aria-disabled="true" class="inline-flex items-center justify-center w-11 h-11 rounded bg-dark-surface-container-low text-dark-outline opacity-40 cursor-not-allowed mr-gutter-xs">
+          <span class="material-symbols-outlined text-[20px]">chevron_left</span>
+        </span>
+        <a href="../dashboard/Dashboard.html" aria-label="Next screen: Dashboard" class="inline-flex items-center justify-center w-11 h-11 rounded bg-dark-surface-container text-dark-on-surface hover:bg-dark-surface-container-high mr-gutter-xs">
+          <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+        </a>
+        <button id="open-settings-btn" type="button" aria-label="Settings and Sync" class="inline-flex items-center justify-center w-11 h-11 rounded bg-dark-surface-container text-dark-on-surface hover:bg-dark-surface-container-high">
+          <span class="material-symbols-outlined text-[20px]">tune</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Launcher: Split-Flap Time + 8 Flexbox Navigation Tiles (No CSS Grid) -->
+    <main class="flex-1 flex flex-col justify-center py-gutter-md">
+
+      <!-- Prominent Current Time Strip -->
+      <section class="flex flex-wrap items-center justify-between mb-gutter-xl">
+        <div class="flex items-center mb-gutter-sm sm:mb-0">
+          <div class="relative bg-dark-surface-container rounded px-gutter-lg py-gutter-sm flex items-center justify-center mr-gutter-md">
+            <span class="font-display text-display-lg text-dark-on-surface tabular-nums leading-none" data-design-text-token="display-lg">10:56</span>
+            <div class="absolute inset-x-0 top-1/2 h-1 bg-dark-background pointer-events-none"></div>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Saturday, 26 Dec</span>
+            <span class="font-label text-label-sm text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">IST · Active Focus: DBMS (18:42)</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end">
+          <span class="font-label text-label-sm text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">Today</span>
+          <span class="font-display text-display-md text-dark-on-surface tabular-nums" data-design-text-token="display-md">05h 42m</span>
+        </div>
+      </section>
+
+      <!-- 8 Large Navigation Tiles (Flexbox 4x2 Landscape, 2x4 Small Viewport) -->
+      <nav aria-label="Primary modules" class="flex flex-wrap -mx-gutter-xs">
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../dashboard/Dashboard.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">space_dashboard</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Dashboard</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../flip-clock/FlipClock.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">schedule</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Clock</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../pomodoro/Pomodoro.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="material-symbols-outlined text-[24px] text-accent-orange">timer</span>
+              <span class="w-2 h-2 rounded-full bg-accent-orange"></span>
+            </div>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Pomodoro</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../free-timer/FreeTimer.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">hourglass_empty</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Timer</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../subjects/Subjects.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">menu_book</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Subjects</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../tasks/Tasks.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">check_box</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Tasks</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../calendar/Calendar.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">calendar_month</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Calendar</span>
+          </a>
+        </div>
+
+        <div class="w-1/2 sm:w-1/4 p-gutter-xs">
+          <a href="../drive/Drive.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-dark-surface-container hover:bg-dark-surface-container-high rounded-lg p-gutter-lg min-h-[112px] flex flex-col justify-between">
+            <span class="material-symbols-outlined text-[24px] text-dark-on-surface-variant">folder_open</span>
+            <span class="font-headline text-headline-lg text-dark-on-surface uppercase tracking-wide" data-design-text-token="headline-lg">Drive</span>
+          </a>
+        </div>
+      </nav>
+    </main>
+
+    <!-- Discreet Swipe Navigation Strip -->
+    <footer class="flex flex-wrap items-center justify-between border-t border-dark-outline-variant pt-gutter-sm">
+      <span class="font-label text-label-sm text-dark-on-surface-variant uppercase" data-design-text-token="label-sm">Swipe horizontally to switch screens</span>
+      <nav aria-label="Console panels" class="flex flex-wrap items-center">
+        <a href="../main-menu/MainMenu.html" aria-current="page" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm uppercase">Menu</a>
+        <a href="../dashboard/Dashboard.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Dash</a>
+        <a href="../flip-clock/FlipClock.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Clock</a>
+        <a href="../pomodoro/Pomodoro.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Pomo</a>
+        <a href="../free-timer/FreeTimer.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Timer</a>
+        <a href="../subjects/Subjects.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Subj</a>
+        <a href="../tasks/Tasks.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Tasks</a>
+        <a href="../calendar/Calendar.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Cal</a>
+        <a href="../drive/Drive.html" class="px-gutter-sm min-h-[44px] inline-flex items-center rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Drive</a>
+      </nav>
+    </footer>
+
+  </div>
+
+  <!-- Tabbed Settings, Integrations & States Overlay (Legacy-safe, no backdrop blur) -->
+  <div id="settings-modal" hidden class="fixed inset-0 z-50 bg-dark-background flex items-center justify-center p-page-margin">
+    <div class="w-full max-w-[640px] bg-dark-surface-container border border-dark-outline-variant rounded-lg p-gutter-xl">
+      <div class="flex items-center justify-between border-b border-dark-outline-variant pb-gutter-sm mb-gutter-md">
+        <h2 class="font-headline text-headline-lg text-dark-on-surface uppercase" data-design-text-token="headline-lg">Console Settings</h2>
+        <button id="close-settings-btn" type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm uppercase">Close</button>
+      </div>
+
+      <!-- Compact Settings Tabs -->
+      <div class="flex flex-wrap bg-dark-surface-container-low rounded p-gutter-xs mb-gutter-md">
+        <button type="button" data-stab="stab-clock" class="stab-btn min-h-[44px] px-gutter-md rounded-sm bg-dark-primary text-dark-on-primary font-label text-label-sm uppercase mr-gutter-xs">Clock &amp; Dash</button>
+        <button type="button" data-stab="stab-timers" class="stab-btn min-h-[44px] px-gutter-md rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase mr-gutter-xs">Timers &amp; Sound</button>
+        <button type="button" data-stab="stab-sync" class="stab-btn min-h-[44px] px-gutter-md rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase mr-gutter-xs">Google &amp; Sync</button>
+        <button type="button" data-stab="stab-data" class="stab-btn min-h-[44px] px-gutter-md rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase">Storage &amp; States</button>
+      </div>
+
+      <!-- Tab 1: Clock & Dashboard Widgets -->
+      <div id="stab-clock" class="stab-panel flex flex-col">
+        <label class="flex items-center justify-between py-gutter-sm border-b border-dark-outline-variant">
+          <span class="font-headline text-headline-md text-dark-on-surface">Clock Format &amp; Seconds</span>
+          <select class="min-h-[44px] bg-dark-surface-container-high border border-dark-outline-variant rounded px-gutter-md text-dark-on-surface font-body text-body-md">
+            <option>24-Hour · Show Seconds</option>
+            <option>12-Hour · AM/PM</option>
+            <option>24-Hour · Minimal (HH:MM)</option>
+          </select>
+        </label>
+        <label class="flex items-center justify-between py-gutter-sm border-b border-dark-outline-variant">
+          <span class="font-headline text-headline-md text-dark-on-surface">Dashboard Telemetry Widgets</span>
+          <select class="min-h-[44px] bg-dark-surface-container-high border border-dark-outline-variant rounded px-gutter-md text-dark-on-surface font-body text-body-md">
+            <option>All (Temp, AQI, Humidity, Solar, Net)</option>
+            <option>Environment Only (Temp &amp; AQI)</option>
+            <option>Clock + Date Only</option>
+          </select>
+        </label>
+        <div class="flex items-center justify-between pt-gutter-md">
+          <span class="font-label text-label-sm text-dark-on-surface-variant uppercase">Theme: Braun Monochrome (Locked)</span>
+          <span class="font-label text-label-sm text-accent-sage uppercase">Active</span>
+        </div>
+      </div>
+
+      <!-- Tab 2: Timers & Sound -->
+      <div id="stab-timers" hidden class="stab-panel flex flex-col">
+        <div class="flex flex-wrap -mx-gutter-xs mb-gutter-sm">
+          <label class="w-1/3 p-gutter-xs flex flex-col">
+            <span class="font-label text-label-sm text-dark-on-surface-variant uppercase mb-gutter-xs">Focus (m)</span>
+            <input type="number" value="25" class="min-h-[44px] bg-dark-surface-container-high border border-dark-outline-variant rounded px-gutter-sm text-dark-on-surface font-body text-body-md tabular-nums">
+          </label>
+          <label class="w-1/3 p-gutter-xs flex flex-col">
+            <span class="font-label text-label-sm text-dark-on-surface-variant uppercase mb-gutter-xs">Short (m)</span>
+            <input type="number" value="5" class="min-h-[44px] bg-dark-surface-container-high border border-dark-outline-variant rounded px-gutter-sm text-dark-on-surface font-body text-body-md tabular-nums">
+          </label>
+          <label class="w-1/3 p-gutter-xs flex flex-col">
+            <span class="font-label text-label-sm text-dark-on-surface-variant uppercase mb-gutter-xs">Long (m)</span>
+            <input type="number" value="15" class="min-h-[44px] bg-dark-surface-container-high border border-dark-outline-variant rounded px-gutter-sm text-dark-on-surface font-body text-body-md tabular-nums">
+          </label>
+        </div>
+        <label class="flex items-center justify-between py-gutter-sm border-t border-dark-outline-variant">
+          <span class="font-headline text-headline-md text-dark-on-surface">Sound &amp; Alerts</span>
+          <select class="min-h-[44px] bg-dark-surface-container-high border border-dark-outline-variant rounded px-gutter-md text-dark-on-surface font-body text-body-md">
+            <option>Soft Bell Chime · No Tick</option>
+            <option>Mechanical Tick + Bell</option>
+            <option>Silent (Visual Flash Only)</option>
+          </select>
+        </label>
+      </div>
+
+      <!-- Tab 3: Google & Supabase Sync -->
+      <div id="stab-sync" hidden class="stab-panel flex flex-col">
+        <div class="flex items-center justify-between py-gutter-sm border-b border-dark-outline-variant">
+          <div>
+            <div class="font-headline text-headline-md text-dark-on-surface">Supabase Cloud Sync</div>
+            <div id="sync-detail-text" class="font-label text-label-sm text-accent-sage uppercase">Connected · 0 Pending · Last 10:54 IST</div>
+          </div>
+          <div class="flex items-center">
+            <button id="toggle-offline-btn" type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm uppercase mr-gutter-xs">Go Offline</button>
+            <button type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-primary text-dark-on-primary font-label text-label-sm uppercase">Sync Now</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between py-gutter-sm">
+          <div>
+            <div class="font-headline text-headline-md text-dark-on-surface">Google Calendar &amp; Drive</div>
+            <div class="font-label text-label-sm text-dark-on-surface-variant uppercase">Scopes: calendar.events, drive.file</div>
+          </div>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm uppercase">Reconnect</button>
+        </div>
+      </div>
+
+      <!-- Tab 4: Local Storage & Application States -->
+      <div id="stab-data" hidden class="stab-panel flex flex-col">
+        <div class="flex items-center justify-between py-gutter-sm border-b border-dark-outline-variant">
+          <div>
+            <div class="font-headline text-headline-md text-dark-on-surface">Tablet Local DB</div>
+            <div class="font-label text-label-sm text-dark-on-surface-variant uppercase tabular-nums">142 KB Used · Galaxy Tab 3V</div>
+          </div>
+          <div class="flex items-center">
+            <button type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm uppercase mr-gutter-xs">Export JSON</button>
+            <button type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-surface-container-high text-accent-orange font-label text-label-sm uppercase">Clear Cache</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-gutter-md">
+          <div>
+            <div class="font-headline text-headline-md text-accent-orange">Conflict &amp; Failure Recovery</div>
+            <div class="font-label text-label-sm text-dark-on-surface-variant uppercase">0 Unresolved Conflicts · Gateway OK</div>
+          </div>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm uppercase">Test Retry</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var modal = document.getElementById('settings-modal');
+      var openBtn = document.getElementById('open-settings-btn');
+      var closeBtn = document.getElementById('close-settings-btn');
+      var offlineBtn = document.getElementById('toggle-offline-btn');
+      var syncDot = document.getElementById('sync-dot');
+      var syncLabel = document.getElementById('sync-label');
+      var syncDetail = document.getElementById('sync-detail-text');
+      var tabBtns = document.querySelectorAll('.stab-btn');
+      var tabPanels = document.querySelectorAll('.stab-panel');
+      var isOffline = false;
+
+      if (openBtn) openBtn.addEventListener('click', function () { modal.hidden = false; });
+      if (closeBtn) closeBtn.addEventListener('click', function () { modal.hidden = true; });
+
+      for (var i = 0; i < tabBtns.length; i++) {
+        tabBtns[i].addEventListener('click', function () {
+          var target = this.getAttribute('data-stab');
+          for (var j = 0; j < tabBtns.length; j++) {
+            tabBtns[j].className = 'stab-btn min-h-[44px] px-gutter-md rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm uppercase mr-gutter-xs';
+          }
+          this.className = 'stab-btn min-h-[44px] px-gutter-md rounded-sm bg-dark-primary text-dark-on-primary font-label text-label-sm uppercase mr-gutter-xs';
+          for (var k = 0; k < tabPanels.length; k++) {
+            tabPanels[k].hidden = (tabPanels[k].id !== target);
+          }
+        });
+      }
+
+      if (offlineBtn) {
+        offlineBtn.addEventListener('click', function () {
+          isOffline = !isOffline;
+          if (isOffline) {
+            syncDot.className = 'w-2 h-2 rounded-full bg-accent-orange mr-gutter-xs';
+            syncLabel.textContent = 'OFFLINE · 3 PENDING';
+            if (syncDetail) {
+              syncDetail.className = 'font-label text-label-sm text-accent-orange uppercase';
+              syncDetail.textContent = 'Offline · 3 Queued in Local DB';
+            }
+            offlineBtn.textContent = 'Go Online';
+          } else {
+            syncDot.className = 'w-2 h-2 rounded-full bg-accent-sage mr-gutter-xs';
+            syncLabel.textContent = 'SYNCED · BAT 84%';
+            if (syncDetail) {
+              syncDetail.className = 'font-label text-label-sm text-accent-sage uppercase';
+              syncDetail.textContent = 'Connected · 0 Pending · Last 10:54 IST';
+            }
+            offlineBtn.textContent = 'Go Offline';
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

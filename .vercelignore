@@ -1,0 +1,9 @@
+/docs/
+/reports/
+/playwright-report/
+/test-results/
+/.npm-cache/
+/.env*
+/supabase/.temp/
+/supabase/.branches/
+/stitch_studydeck_dark_mode_console.zip

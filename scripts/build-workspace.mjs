@@ -1,0 +1,38 @@
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { parse } from 'acorn';
+import { minify } from 'terser';
+
+const folder = new URL('../src/legacy/', import.meta.url);
+const files = (await readdir(folder)).filter(file => file.endsWith('.js')).sort();
+const cities = JSON.parse(await readFile(new URL('../src/server/cities.json', import.meta.url), 'utf8'));
+const sources = { 'cities.js': 'var studyCities = ' + JSON.stringify(Object.keys(cities)) + ';' };
+for (const file of files) {
+  sources[file] = await readFile(new URL(file, folder), 'utf8');
+  parse(sources[file], { ecmaVersion: 5 });
+}
+const tablet = new URL('../public/tablet/', import.meta.url);
+for (const name of ['app.js', 'console-clock.js', 'device-link.js', 'console.js']) {
+  sources[name] = await readFile(new URL(name, tablet), 'utf8');
+  parse(sources[name], { ecmaVersion: 5 });
+}
+// Only rename private ES5 methods within the same bundle. Keep persisted fields,
+// public browser interfaces and server wire formats intact.
+const helpers = /^(?:calendarTime|timerAction|manualSession|startTimer|updateLap|dateAt|timeAt|rows|duration|summary|reconcile|invalid|completeTask|localSettings|exportState|readBackup|mergeBackup|createWorkspace|openEditor|subjectName|choices|redraw|updateMeasureButton|createDeviceLink|createClock|bindSwipe|checkPairing|archivedSubjects|archivedTopics|historyArchived|studyPeriod|taskPriority|calendarDate|resourceSearch|taskSubject|studyMode|studyRank|taskSearch|freeMode|resourceView|timerSetup|subjectTitle|toolset|splitView|redrawDashboard|createPlanner|manualRecord|subjectLabel|taskViewId|localPreferences|assignTopic|loadSession|runAction|stateOf|createFlaps|renderFlaps|canFlip|heatSubject|record|planning|metric|upcoming|important|fresh|copy|links|quiet|heading|editor|navigate|swipeTile|studyLow|studyHigh|tiles|outgoing|incoming|launch|change|element|card|digits|frame|timeout)$/;
+const { code } = await minify(sources, {
+  ecma: 5, toplevel: true, compress: { passes: 3 }, mangle: { properties: { regex: helpers } }
+});
+parse(code, { ecmaVersion: 5 });
+await writeFile(new URL('../public/tablet/workspace.js', import.meta.url), code + '\n');
+// Preserve descendant selectors, media queries and whitespace inside calc() expressions.
+const styles = await Promise.all(['console.css', 'workspace.css'].map(file => readFile(new URL(file, tablet), 'utf8')));
+const css = styles.join('\n').replace(/\s+/g, ' ').replace(/\s*([{},;])\s*/g, '$1').replace(/: /g, ':').replace(/;}/g, '}');
+await writeFile(new URL('deck.css', tablet), css + '\n');
+
+// Drop indentation between block tags, keeping whitespace inside text.
+const html = await readFile(new URL('index.html', folder), 'utf8');
+// Keep button types in forms and retain the width/height used by legacy inputs.
+const shortHtml = html.replace(/<form\b[\s\S]*?<\/form>|<button\b[^>]*>/g, tag =>
+  tag.startsWith('<button') ? tag.replace(' type="button"', '') : tag);
+await writeFile(new URL('index.html', tablet), shortHtml.replace(/>\s*\n\s*</g, '><')
+  .replace(/<\/option>(?=<(?:option\b|\/select>))/g, '')
+  .replace(/<[a-z][^<>]*>/gi, tag => tag.replace(/ (id|class|role|for|value|type|aria-[\w-]+|data-[\w-]+)="([\w-]+)"/g, ' $1=$2')).trim() + '\n');
