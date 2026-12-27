@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminOrigin, object, readRequestText, RequestError } from '../../src/server/request';
 import { digest, isToken, matchesSecret, newPairingCode, randomToken } from '../../src/server/session-secrets';
-import { adminClient, adminSessionName, supabaseConfig } from '../../src/server/supabase';
+import { adminClient, adminSessionName, supabaseConfig, type SupabaseConfig } from '../../src/server/supabase';
+import { callbackPath, google } from '../../src/server/google';
 
 export const runtime = 'nodejs';
 
@@ -26,7 +27,7 @@ function page(content: string, status = 200) {
       'Referrer-Policy': 'same-origin',
       'X-Frame-Options': 'DENY',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'",
     },
   });
 }
@@ -97,7 +98,31 @@ function deviceCard(device: Device, token: string) {
 
 type AdminClient = ReturnType<typeof adminClient>['client'];
 
+async function googlePanel(config: SupabaseConfig, owner: string, token: string, origin: string) {
+  const result = await google(config, owner, { action: 'status' });
+  if (!object(result.connections)) {
+    return `<p>${result.status === 'setup' ? 'Google setup required' : 'Google service unavailable'}.
+      Check the google-connect function and secrets. Register this Google redirect URI</p>
+      <code>${escape(origin + callbackPath)}</code>`;
+  }
+  const connections = result.connections;
+  return ['calendar', 'drive'].map(provider => {
+    const name = provider === 'calendar' ? 'Calendar' : 'Drive';
+    const state = connections[provider];
+    const detail = provider === 'calendar' ? 'Read events on your primary calendar.' :
+      'See files created or shared with StudyDeck. A new connection may have an empty list.';
+    const label = state === 'connected' ? 'Connected' : state === 'reauthorize' ? 'Consent expired' : 'Disconnected';
+    const action = state === 'connected' ? 'Change ' + name + ' account' : 'Connect ' + name;
+    return `<article><h3>Google ${name} · ${label}</h3><p>${detail}</p><div class="actions">
+      ${form('connect-' + provider, token, '<button>' + action + '</button>')}
+      ${state === 'connected' && provider === 'drive' ? form('prepare-file', token, '<button>Create text file</button>') : ''}
+      ${state ? form('disconnect-' + provider, token, '<button>Disconnect ' + name + '</button>') : ''}
+      </div></article>`;
+  }).join('') + '<p>Disconnect removes the saved connection. Revoking access in your Google Account can disconnect both services.</p>';
+}
+
 async function dashboard(client: AdminClient, token: string, email: string, options: {
+  integrations?: string;
   message?: string;
   code?: string;
   status?: number;
@@ -114,7 +139,8 @@ async function dashboard(client: AdminClient, token: string, email: string, opti
       <p>Open StudyDeck on the tablet and choose Pair tablet. Each code works once and expires after five minutes.</p>
       ${formatted ? `<output class="pair-code" aria-label="Pairing code">${escape(formatted)}</output>` : ''}
       ${form('issue', token, '<button>Generate pairing code</button>')}</section>
-    <section><h2>Tablets</h2>${deviceList}</section>`, options.status || (result.error ? 503 : 200));
+    <section><h2>Tablets</h2>${deviceList}</section>
+    ${options.integrations ? '<section><h2>Google connections</h2>' + options.integrations + '</section>' : ''}`, options.status || (result.error ? 503 : 200));
 }
 
 export async function GET(request: NextRequest) {
@@ -137,7 +163,8 @@ export async function GET(request: NextRequest) {
   if (seed.error) {
     return auth.apply(withFormToken(page('<p>StudyDeck could not initialize this account.</p>', 503), token, secure));
   }
-  return auth.apply(withFormToken(await dashboard(auth.client, token, data.user.email || 'Signed in'), token, secure));
+  const integrations = await googlePanel(config, data.user.id, token, origin);
+  return auth.apply(withFormToken(await dashboard(auth.client, token, data.user.email || 'Signed in', { integrations }), token, secure));
 }
 
 export async function POST(request: NextRequest) {
@@ -173,6 +200,32 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await auth.client.auth.getUser();
   if (error || !data.user) return auth.apply(signIn(token, 'Sign in to manage tablets.', 401));
+  const integration = /^(connect|disconnect)-(calendar|drive)$/.exec(action || '');
+  if (integration || action === 'prepare-file' || action === 'create-file') {
+    const provider = integration ? integration[2] : 'drive';
+    const operation = integration ? (integration[1] === 'connect' ? 'begin' : 'disconnect')
+      : action === 'prepare-file' ? 'list' : 'create';
+    const result = await google(config, data.user.id, {
+      action: operation, provider, redirect: origin + callbackPath, binding: token,
+      reserveId: action === 'prepare-file', name: fields.get('name')?.trim(), id: fields.get('file'),
+    });
+    if (result.status === 'consent' && typeof result.url === 'string' &&
+        result.url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) {
+      return auth.apply(new NextResponse(null, { status: 303, headers: {
+        Location: result.url, 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer',
+      } }));
+    }
+    if (result.status === 'reserved' && typeof result.id === 'string') {
+      return auth.apply(page(`<section><h2>New Google Drive text file</h2>
+        ${form('create-file', token, `<input type="hidden" name="file" value="${escape(result.id)}">
+          <label>File name <input required maxlength="120" name="name" value="Study notes.txt"></label>
+          <button>Create in Google Drive</button>`)}<a href="/admin">Cancel</a></section>`));
+    }
+    if (result.status === 'disconnected' || result.status === 'created') return auth.apply(redirectToAdmin());
+    const detail = result.status === 'redirect' ? 'Register this exact redirect URI and set GOOGLE_REDIRECT_URI to ' + origin + callbackPath
+      : 'Google is unavailable. Check setup and reconnect in Admin.';
+    return auth.apply(page(`<p>${escape(detail)}</p><a href="/admin">Back to Admin</a>`, 503));
+  }
   if (action === 'logout') {
     const result = await auth.client.auth.signOut({ scope: 'local' });
     const response = result.error ? page('<p>Sign-out is temporarily unavailable.</p>', 503)

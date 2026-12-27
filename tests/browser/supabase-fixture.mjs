@@ -1,9 +1,29 @@
 import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { google } from '../../supabase/functions/google-connect/google.mjs';
 import { alice, bob, createTestDatabase } from '../sql/fixture.mjs';
 
 /* Loopback-only browser-test provider. Auth HTTP responses are fixtures;
    every device and owner operation executes the shipped PostgreSQL RPC. */
 const db = await createTestDatabase();
+const googleConfig = {
+  redirect: 'http://127.0.0.1:3120/integrations/google/callback',
+  clientId: 'browser-fixture', clientSecret: 'fixture-only', encryptionKey: randomBytes(32).toString('hex'),
+};
+async function googleRequest(url, options) {
+  if (url.endsWith('/token')) {
+    const provider = options.body.get('code') || options.body.get('refresh_token');
+    return Response.json({ access_token: provider, refresh_token: provider,
+      scope: 'openid https://www.googleapis.com/auth/' + (provider === 'calendar' ? 'calendar.events.readonly' : 'drive.file') });
+  }
+  if (url.endsWith('/userinfo')) return Response.json({ sub: 'browser-test' });
+  if (url.includes('primary/events')) {
+    const start = new URL(url).searchParams.get('timeMin');
+    return Response.json({ items: [{ summary: 'Study <event>', start: { dateTime: start },
+      end: { dateTime: new Date(Date.parse(start) + 3600000).toISOString() } }] });
+  }
+  return Response.json({ files: [{ name: 'Study guide.pdf', id: 'guide', modifiedTime: new Date().toISOString() }] });
+}
 const owners = {
   'alice@example.test': { id: alice, email: 'alice@example.test' },
   'bob@example.test': { id: bob, email: 'bob@example.test' },
@@ -38,6 +58,15 @@ const server = createServer(async (request, response) => {
   const user = sessions.get(accessToken);
   try {
     if (path === '/health') return send(response, 200, { ok: true });
+    if (path === '/functions/v1/google-connect' && accessToken === 'loopback-google-browser-fixture-only') {
+      const payload = await readJson(request);
+      const result = await google(payload, googleConfig, async args => {
+        const query = await db.query('select public.studydeck_google($1,$2,$3,$4) as result',
+          [args.p_owner, args.p_action, args.p_provider, JSON.stringify(args.p_data)]);
+        return query.rows[0].result;
+      }, googleRequest);
+      return send(response, 200, result);
+    }
     if (path === '/auth/v1/token' && request.method === 'POST') {
       const attempt = await readJson(request);
       const account = Object.hasOwn(owners, attempt.email) && owners[attempt.email];

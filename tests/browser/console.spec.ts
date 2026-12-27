@@ -233,7 +233,7 @@ test('fullscreen on a non-clock panel hides both bars until a tap', async ({ pag
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/#calendar$/);
   await expect(header).toBeHidden();
-  await surface.tap({ position: { x: 20, y: 130 } });
+  await page.locator('#immersive-name').tap();
   for (const remaining of [3, 2, 1]) {
     await footer.getByRole('button', { name: 'Back (' + remaining + ' left)' }).tap();
     if (remaining > 1) {
@@ -247,7 +247,7 @@ test('fullscreen on a non-clock panel hides both bars until a tap', async ({ pag
   await expect(footer).toBeHidden();
   await header.getByRole('button', { name: 'Fullscreen', exact: true }).tap();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('deck-shell');
-  await surface.tap({ position: { x: 20, y: 130 } });
+  await page.locator('#immersive-name').tap();
   await header.getByRole('button', { name: 'Back (3 left)' }).tap();
   await expect(header).toContainText('Back (2 left)');
   await page.keyboard.press('Escape');

@@ -12,5 +12,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/tablet/:path*', '/api/:path*', '/admin/:path*'],
+  matcher: ['/', '/tablet/:path*', '/api/:path*', '/admin/:path*', '/integrations/google/callback'],
 };

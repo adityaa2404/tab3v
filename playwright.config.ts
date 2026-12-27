@@ -20,6 +20,7 @@ export default defineConfig({
     url: url + '/api/health',
     env: {
       NEXT_TELEMETRY_DISABLED: '1',
+      EDGE_S2S_CREDENTIAL: 'loopback-google-browser-fixture-only',
       APP_ENABLE_DIAGNOSTIC_REPORTS: 'true',
       APP_DIAGNOSTIC_TEST_OUTPUT: 'true',
       SUPABASE_URL: 'http://127.0.0.1:3121',

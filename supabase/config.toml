@@ -14,3 +14,7 @@ enable_signup = false
 
 [auth.email]
 enable_signup = false
+
+[functions.google-connect]
+# The function authenticates the private gateway bearer credential before any RPC.
+verify_jwt = false

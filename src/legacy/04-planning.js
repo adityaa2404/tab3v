@@ -212,7 +212,8 @@
         }
         ui.redraw();
       }
-      append(target, append(node('div', 'work-band'), append(node('div'), heading(selected), badge('Google Calendar disconnected · Local drafts')),
+      var cloud = node('div');
+      append(target, append(node('div', 'work-band'), append(node('div'), heading(selected), cloud),
         tools(button('New draft', function () { editDraft(null, selected); }, 'primary-button'))),
       append(node('div', 'work-band'), tabs([['agenda', 'Agenda'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['archived', 'Archived']],
         calendarMode, function (mode) { filters.calendar = mode; ui.redraw(); }),
@@ -222,6 +223,9 @@
         return { item: item, start: item.start, end: item.end };
       }) : occurrences(from, to);
       var list = node('section', 'work-section');
+      if (calendarMode !== 'archived') {
+        google(cloud, list, calendarMode === 'month' ? gridStart : from, to, calendarMode === 'month', selected);
+      }
       entries.forEach(function (entry) {
         var dateText = local.dateAt(entry.start);
         var timeLabel = entry.item.allDay ? 'All day' : local.timeAt(entry.start) + ' – ' + local.timeAt(entry.end);
@@ -297,11 +301,13 @@
       var items = local.rows(ui.state(), 'resources', resourceView === 'archived').filter(function (item) {
         return !filters.resourceSearch || (item.name + ' ' + item.notes).toLowerCase().indexOf(filters.resourceSearch.toLowerCase()) !== -1;
       }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-      append(target, append(node('div', 'work-band'), badge('Google Drive disconnected · Local resources'),
+      var cloud = node('div');
+      append(target, append(node('div', 'work-band'), cloud,
         tools(button('Add resource', function () { resourceEditor(); }, 'primary-button'))),
       append(node('div', 'work-band'), tabs([['all', 'All resources'], ['subjects', 'By subject'], ['backups', 'Backups'], ['archived', 'Archived']],
         resourceView, function (value) { filters.resourceView = value; ui.redraw(); }), resourceView !== 'backups' &&
         searchable('Search resources', filters.resourceSearch, function (value) { filters.resourceSearch = value.trim(); ui.redraw(); })));
+      if (resourceView === 'all') { google(cloud, target, filters.resourceSearch); }
       if (resourceView === 'backups') {
         append(target, append(node('section', 'work-section'), heading('Local backup'), quiet('Export a JSON copy or merge records missing from this tablet.'),
           tools(button('Export JSON', backupExport, 'primary-button'), button('Restore from JSON', backupImport))));
@@ -324,6 +330,11 @@
       }
     }
 
+    function google(status, list, from, to, month, selected) {
+      load('google', function () {
+        local.google(status, list, from, to, month, selected, get, row, button, local.dateAt, local.timeAt);
+      });
+    }
     function get(path, binary, done) {
       var xhr = new XMLHttpRequest();
       var start = Date.now();
@@ -348,7 +359,7 @@
             if (binary && xhr.status === 429) {
               nextMeasurement = Date.now() + (Number(xhr.getResponseHeader('Retry-After')) || 30) * 1000;
             }
-            finish(xhr.status === 401 || xhr.status === 503 ? 'Pair tablet first' :
+            finish(xhr.status === 401 || (xhr.status === 503 && path.indexOf('/api/google/') !== 0) ? 'Pair tablet first' :
               xhr.status === 429 ? 'Try again shortly' : 'Gateway unavailable');
             return;
           }
@@ -356,7 +367,7 @@
           catch (error) { finish('Invalid response'); return; }
           finish(null, result);
         };
-        timeout = window.setTimeout(function () { finish('Gateway timed out'); xhr.abort(); }, 10000);
+        timeout = window.setTimeout(function () { finish('Gateway timed out'); xhr.abort(); }, path.indexOf('/api/google/') === 0 ? 32000 : 10000);
         xhr.send(null);
       } catch (error) { finish('Gateway unavailable'); }
     }
@@ -482,7 +493,7 @@
       };
       script.onerror = function () {
         modules[name] = null;
-        if (pending.ready) { window.alert('Check Wi-Fi and try again.'); }
+        if (pending.ready && name !== 'google') { window.alert('Check Wi-Fi and try again.'); }
       };
       document.head.appendChild(script);
     }
