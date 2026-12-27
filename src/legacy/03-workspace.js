@@ -228,6 +228,7 @@
         });
       };
       shell.open('work-editor', 'work-editor-cancel');
+      return inputs;
     }
     shell.get('work-editor-cancel').addEventListener('click', function () { modalToken += 1; shell.close(); }, false);
 
@@ -275,6 +276,7 @@
       var focus = kind === 'pomodoro';
       var config = prior && prior.config || { focus: 25, short: 5, long: 15, target: 4 };
       var fields;
+      var inputs;
       var presets = local.rows(state, 'presets', false);
       var chosen = presets.filter(function (item) { return item.id === filters.preset; })[0];
       var source = chosen || config;
@@ -290,19 +292,11 @@
       fields.push(field('sound', 'Ring on completion', prior && typeof prior.sound === 'boolean'
         ? prior.sound : local.preferences(state).sound !== false, 'checkbox'));
       fields = fields.concat(links(lead.subjectId || lead.taskId ? lead : prior, true));
-      openEditor(focus ? 'Start Pomodoro' : 'Start Free Timer', fields, function (latest, data) {
+      inputs = openEditor(focus ? 'Start Pomodoro' : 'Start Free Timer', fields, function (latest, data) {
         return local.startTimer(latest, kind, data, Date.now());
       }, 'Start');
-      append(editor, button('Test chime', function () { planning.sound(true); }));
-      if (!focus) {
-        var mode = editor.getElementsByTagName('select')[0];
-        var showDuration = function () {
-          var index;
-          for (index = 1; index <= 3; index += 1) { editor.children[index].hidden = mode.value !== 'countdown'; }
-        };
-        mode.addEventListener('change', showDuration, false);
-        showDuration();
-      }
+      if (focus) { append(editor, button('Test chime', function () { planning.sound(true); })); }
+      else { planning.countdown(inputs, prior); }
     }
     function presetEditor(item) {
       var current = item || { focus: 25, short: 5, long: 15, target: 4 };
@@ -648,10 +642,13 @@
             }).join(' / ') + ' complete.';
             shell.get('work-notice').hidden = false;
             window.setTimeout(function () { shell.get('work-notice').hidden = true; }, 5000);
-            if (expired.some(function (kind) {
-              var sound = state.timer_state[kind].sound;
-              return typeof sound === 'boolean' ? sound : local.preferences(state).sound !== false;
-            })) { planning.sound(false); }
+            expired.some(function (kind) {
+              var timer = state.timer_state[kind];
+              if (typeof timer.sound === 'boolean' ? timer.sound : local.preferences(state).sound !== false) {
+                planning.sound(false, timer.music);
+                return true;
+              }
+            });
           }
         }, function (error) {
           window.setTimeout(function () { waitingExpiry = false; }, 15000);

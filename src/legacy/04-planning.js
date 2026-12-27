@@ -19,7 +19,9 @@
     var nextMeasurement = 0;
     var measureButton;
     var sampleKey = 'studydeck:lan';
-    var tone;
+    var tones = {};
+    var playing;
+    var hosted = window.location.protocol === 'https:';
 
     function badge(text) { return node('span', 'work-status', text); }
     function tabs(set, selected, onSelect) {
@@ -442,9 +444,9 @@
       // Preserve touch targets when a response arrives during a tap or swipe.
       var data = telemetry || {};
       speed.children[1].textContent = checkingNetwork ? 'Testing...' : data.mbps > 0 ? data.mbps.toFixed(1) + ' Mbps' : 'Unavailable';
-      speed.children[2].textContent = checkingNetwork ? 'Downloading sample' : data.error || 'Tablet to laptop';
+      speed.children[2].textContent = checkingNetwork ? 'Downloading sample' : data.error || (hosted ? 'From StudyDeck server' : 'From local server');
       connectivity.children[1].textContent = checkingNetwork ? 'Checking' : data.rtt ? 'Reachable' : 'Unavailable';
-      connectivity.children[2].textContent = data.at ? 'Checked ' + local.timeAt(data.at) : 'Laptop gateway';
+      connectivity.children[2].textContent = data.at ? 'Checked ' + local.timeAt(data.at) : 'StudyDeck server';
       updateMeasureButton(Date.now());
     }
     function updateMeasureButton(now) {
@@ -467,21 +469,33 @@
       image.alt = label || '';
       return image;
     }
-    var guide;
-    function startBreathing() {
-      if (local.breathe) { local.breathe(ui.shell); }
-      else { loadGuide(startBreathing); }
+    var modules = {};
+    function load(name, ready) {
+      if (local[name]) { if (ready) { ready(); } return; }
+      if (modules[name]) { modules[name].ready = ready; return; }
+      var script = node('script');
+      var pending = modules[name] = { ready: ready };
+      script.src = '/tablet/' + name + '.js';
+      script.onload = function () {
+        modules[name] = null;
+        if (pending.ready) { pending.ready(); }
+      };
+      script.onerror = function () {
+        modules[name] = null;
+        if (pending.ready) { window.alert('Check Wi-Fi and try again.'); }
+      };
+      document.head.appendChild(script);
     }
-    function loadGuide(ready) {
-      if (guide) { guide.onload = ready; return; }
-      guide = node('script');
-      guide.src = '/tablet/breathe.js';
-      guide.onload = ready;
-      guide.onerror = function () { guide = null; window.alert('Breathing guide unavailable. Check Wi-Fi.'); };
-      document.head.appendChild(guide);
+    function startBreathing() {
+      load('breathe', function () { local.breathe(ui.shell); });
+    }
+    function countdown(inputs, prior) {
+      load('countdown', function () {
+        if (ui.editor.contains(inputs.mode)) { local.countdown(inputs, prior, sound); }
+      });
     }
     function dashboard(target, now) {
-      if (!guide) { loadGuide(null); }
+      if (!local.breathe && !modules.breathe) { load('breathe', null); }
       var today = local.summary(ui.state(), local.calendarTime(local.dateAt(now)), now);
       var preferences = local.preferences(ui.state());
       var city = ui.select([['', 'Select city']].concat(studyCities.map(function (name) { return [name, name]; })),
@@ -502,7 +516,7 @@
         append(condition, symbol('drop', 'Humidity'), node('span', '', weather.humidity + '%'));
       }
       var air = environment && environment.air;
-      speed = ui.metric('Wi-Fi speed / LAN', '', ' ');
+      speed = ui.metric(hosted ? 'Download speed' : 'LAN download', '', ' ');
       var breathe = button('', startBreathing);
       breathe.className = 'work-metric breath-tile';
       breathe.swipeTile = true;
@@ -550,17 +564,27 @@
       });
       if (loadingEnvironment) { refresh.textContent = 'Refreshing...'; }
     }
-    function sound(preview) {
+    function sound(preview, music) {
+      if (preview === 'stop') {
+        if (playing && playing.studyPreview) { playing.studyPreview = false; playing.pause(); }
+        return;
+      }
+      var file = music ? '/tablet/finish.mp3' : '/tablet/complete.wav';
+      var tone;
       var playback;
       var status = ui.shell.get(preview ? 'work-editor-error' : 'work-notice');
       function failed() {
-        status.textContent = 'Sound blocked. Check media volume and tap Test chime.';
+        if (preview && (!tone || tone !== playing || !tone.studyPreview)) { return; }
+        status.textContent = 'Sound blocked. Check media volume and preview the alert.';
         status.hidden = false;
         if (!preview) { window.setTimeout(function () { status.hidden = true; }, 5000); }
       }
-      // One local file carries all three pulses, even on browsers that restrict replay.
       try {
-        tone = tone || new window.Audio('/tablet/complete.wav');
+        tone = tones[file] || (tones[file] = new window.Audio(file));
+        if (preview === 'load') { tone.preload = 'auto'; return; }
+        if (playing) { playing.pause(); }
+        playing = tone;
+        tone.studyPreview = preview;
         tone.onerror = failed;
         tone.currentTime = 0;
         if (preview) { status.textContent = ''; }
@@ -569,6 +593,6 @@
       } catch (error) { failed(); }
     }
     return { tasks: tasks, calendar: calendar, drive: drive, dashboard: dashboard,
-      upcoming: upcoming, important: important, tick: tick, sound: sound };
+      upcoming: upcoming, important: important, tick: tick, sound: sound, countdown: countdown };
   };
 }(window.StudyDeckLocal));

@@ -279,6 +279,23 @@ test('M8 dashboard uses saved coordinates only on refresh and labels gateway fai
   expect(calls).toEqual(1);
 });
 
+test('hosted dashboard labels the server download independently of Wi-Fi', async ({ page, baseURL }) => {
+  await page.route('https://studydeck.example/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/network/download') {
+      await route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(524288) });
+    } else {
+      await route.fulfill({ response: await route.fetch({ url: baseURL + url.pathname + url.search }) });
+    }
+  });
+  await page.goto('https://studydeck.example/tablet/index.html#dashboard');
+  const dashboard = page.locator('#work-dashboard');
+  const speed = dashboard.locator('.work-metric').filter({ hasText: 'Download speed' });
+  await expect(speed).toContainText(/\d+\.\d Mbps/);
+  await expect(speed).toContainText('From StudyDeck server');
+  await expect(dashboard).not.toContainText(/Tablet to laptop|Wi-Fi speed|LAN download|Laptop gateway/);
+});
+
 test('LAN shows a measured speed on entry and reuses it across reload during cooldown', async ({ page }) => {
   let downloads = 0;
   await page.route('**/api/network/download?*', async route => {
@@ -286,8 +303,9 @@ test('LAN shows a measured speed on entry and reuses it across reload during coo
     await route.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(524288) });
   });
   await page.goto('/#dashboard');
-  const speed = page.locator('#work-dashboard .work-metric').filter({ hasText: 'Wi-Fi speed' });
+  const speed = page.locator('#work-dashboard .work-metric').filter({ hasText: 'LAN download' });
   await expect(speed).toContainText(/\d+\.\d Mbps/);
+  await expect(speed).toContainText('From local server');
   expect(parseFloat(await speed.locator('strong').innerText())).toBeGreaterThan(0);
   const result = await speed.locator('strong').innerText();
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
@@ -440,6 +458,89 @@ test('Pomodoro skips ready and paused breaks without losing focus credit', async
   await expect(pomodoro).toContainText('Focus · Ready');
   await expect(completed).toHaveText('2');
   await expect(skip).toHaveCount(0);
+});
+
+test('countdown wheels support tablet swipes, taps and editing and play the selected music once', async ({ page }) => {
+  const { dialog, click, save } = controls(page);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const actual = window.Audio;
+    const alerts: HTMLAudioElement[] = [];
+    Object.assign(window, { alerts });
+    window.Audio = function (url: string) {
+      const audio = new actual(url);
+      audio.addEventListener('playing', () => alerts.push(audio));
+      return audio;
+    } as unknown as typeof Audio;
+  });
+  const clips = () => page.evaluate(() => (window as any).alerts.map((el: HTMLAudioElement) => el.src.split('/').pop()));
+  await page.goto('/#timer');
+  await click('Countdown');
+  await click('Start');
+  const hours = dialog.getByLabel('Countdown hours');
+  const minutes = dialog.getByLabel('Countdown minutes');
+  const seconds = dialog.getByLabel('Countdown seconds');
+  const mode = dialog.getByLabel('Mode', { exact: true });
+  const music = dialog.getByLabel('Finish sound', { exact: true });
+  await expect(music).toHaveValue('music');
+  await expect(dialog.locator('.time-wheel')).toHaveCount(3);
+  await expect(dialog.locator('.time-wheels')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator('[type=submit]')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByLabel('Linked task')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Study details' }).tap();
+  await expect(dialog.getByLabel('Linked task')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Study details' }).tap();
+  await expect(dialog.getByLabel('Decrease hours')).toBeDisabled();
+  await dialog.getByLabel('Increase hours').tap();
+  expect(Number(await hours.inputValue())).toBe(1);
+  await dialog.getByLabel('Decrease hours').tap();
+  await minutes.fill('0');
+  await dialog.getByLabel('Decrease minutes').tap();
+  expect(Number(await minutes.inputValue())).toBe(59);
+  await dialog.getByLabel('Increase minutes').tap();
+  expect(Number(await minutes.inputValue())).toBe(0);
+  await dialog.locator('[type=submit]').tap();
+  await expect(dialog.getByRole('alert')).toContainText('positive countdown');
+  const input = await seconds.boundingBox();
+  const x = input!.x + input!.width / 2;
+  const y = input!.y + input!.height / 2;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let n = 1; n <= 6; n++) {
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - n * 12 }] });
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(Number(await seconds.inputValue())).toBe(2);
+  await expect(page).toHaveURL(/#timer$/);
+  await mode.selectOption('stopwatch');
+  await expect(dialog.locator('.time-wheels')).toBeHidden();
+  await expect(music).toBeHidden();
+  await mode.selectOption('countdown');
+  expect(Number(await seconds.inputValue())).toBe(2);
+  const preview = dialog.getByRole('button', { name: 'Preview', exact: true });
+  await preview.tap();
+  await expect.poll(clips).toEqual(['finish.mp3']);
+  await save();
+  await expect.poll(() => page.evaluate(() => (window as any).alerts[0].paused)).toBe(true);
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.clock.fastForward(3500);
+  await expect(page.locator('#work-notice')).toContainText('Countdown complete');
+  await expect.poll(clips).toEqual(['finish.mp3', 'finish.mp3']);
+  await page.clock.fastForward(10000);
+  expect(await clips()).toEqual(['finish.mp3', 'finish.mp3']);
+  await click('Start');
+  await music.selectOption('chime');
+  await preview.tap();
+  await expect.poll(clips).toEqual(['finish.mp3', 'finish.mp3', 'complete.wav']);
+  await dialog.getByLabel('Ring on completion').uncheck();
+  await expect(preview).toBeDisabled();
+  await dialog.getByLabel('Ring on completion').check();
+  await dialog.getByLabel('Countdown minutes').fill('0');
+  await dialog.getByLabel('Countdown seconds').fill('3');
+  await save();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect.poll(clips).toEqual(['finish.mp3', 'finish.mp3', 'complete.wav', 'complete.wav']);
 });
 
 test('a Pomodoro finish rings three times, a muted countdown still shows its alert', async ({ page }) => {

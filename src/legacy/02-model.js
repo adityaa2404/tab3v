@@ -322,7 +322,7 @@
     state.timer_state[kind] = extend(assigned(state, data, track), {
       kind: kind, phase: phase, mode: mode, status: 'running', start: now, since: now, carry: 0,
       track: track, planned: planned, segments: [], laps: [], cycle: previous ? previous.cycle : 0,
-      config: configured, sound: data.sound
+      config: configured, sound: data.sound, music: !configured && mode === 'countdown' && data.music !== 'chime'
     });
   };
 
