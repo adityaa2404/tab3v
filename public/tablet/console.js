@@ -36,9 +36,7 @@
   var focused = false;
   var remaining = window.history.state && window.history.state.remaining || 0;
   var fullscreen = remaining > 0 && remaining <= 3;
-  var nativeFullscreen = false;
-  var nativeBack;
-  var backHint = 0;
+  var noticeTimeout;
   var controlsVisible = false;
   var storageAvailable = true;
   var preferences = loadPreferences();
@@ -311,21 +309,16 @@
     return document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement;
   }
 
-  function syncFullscreen() {
-    var active = fullscreenElement() === shell;
-    // A lock can dismiss native fullscreen just before visibilitychange arrives.
-    if (nativeFullscreen && !active && fullscreen && !pageHidden()) {
-      nativeBack = window.setTimeout(function () {
-        if (fullscreen && !pageHidden()) { window.history.back(); }
-      }, 300);
-    }
-    nativeFullscreen = active;
-    renderChrome();
+  function notice(text, duration) {
+    var status = get('work-notice');
+    window.clearTimeout(noticeTimeout);
+    status.textContent = text;
+    status.hidden = !text;
+    if (text) { noticeTimeout = window.setTimeout(function () { status.hidden = true; }, duration || 5000); }
   }
 
   function syncVisibility() {
-    window.clearTimeout(nativeBack);
-    nativeFullscreen = fullscreenElement() === shell;
+    if (fullscreen && controlsVisible && pageHidden()) { toggleControls(); }
     paintClock(false);
     refreshAmbient();
   }
@@ -340,20 +333,15 @@
   }
 
   function fullscreenBack(event) {
-    var status = get('work-notice');
     if (!fullscreen || !event.state || typeof event.state.remaining !== 'number') { return; }
     var count = event.state.remaining;
     window.history.replaceState(count ? event.state : null, '', '#' + key(current));
     if (count >= remaining) { return; }
     remaining = count;
-    window.clearTimeout(nativeBack);
-    window.clearTimeout(backHint);
     if (remaining) {
-      status.textContent = 'Press Back ' + (remaining === 2 ? 'twice' : 'once') + ' more to exit fullscreen';
-      status.hidden = false;
-      backHint = window.setTimeout(function () { status.hidden = true; }, 2400);
+      notice('Press Back ' + (remaining === 2 ? 'twice' : 'once') + ' more to exit fullscreen', 2400);
     } else {
-      status.hidden = true;
+      notice('');
       fullscreen = false;
       controlsVisible = false;
       if (fullscreenElement() === shell) { requestFullscreenChange(exitFullscreen, document); }
@@ -366,25 +354,17 @@
     try {
       result = action.call(target);
       if (result && typeof result.then === 'function') {
-        result.then(null, syncFullscreen);
+        result.then(null, function () {});
       }
-    } catch (error) {
-      syncFullscreen();
-    }
+    } catch (error) { /* StudyDeck keeps its expanded layout when fullscreen is unavailable. */ }
   }
 
   function enterNativeFullscreen() {
     var enabled = typeof document.fullscreenEnabled === 'boolean'
       ? document.fullscreenEnabled : document.webkitFullscreenEnabled !== false;
     if (enterFullscreen && exitFullscreen && enabled && fullscreenElement() !== shell) {
-      window.clearTimeout(nativeBack);
       requestFullscreenChange(enterFullscreen, shell);
     }
-  }
-
-  function fullscreenTap() {
-    if (fullscreen) { enterNativeFullscreen(); }
-    toggleControls();
   }
 
   function toggleFullscreen() {
@@ -464,7 +444,7 @@
   bindHeaderNavigation('home-link');
   headerFullscreen.addEventListener('click', toggleFullscreen, false);
   displayButton.addEventListener('click', toggleControls, false);
-  get('immersive-name').addEventListener('click', fullscreenTap, false);
+  get('immersive-name').addEventListener('click', toggleControls, false);
   window.StudyDeck.bindSwipe(view, move, true);
   view.addEventListener('click', function (event) {
     var target = event.target;
@@ -477,7 +457,14 @@
       }
       target = target.parentNode;
     }
-    fullscreenTap();
+    toggleControls();
+  }, true);
+  // Native fullscreen can be lost on wake. The next tap restores it while
+  // preserving the intended click and the app's remaining Back presses.
+  shell.addEventListener('click', function (event) {
+    if (fullscreen && !headerFullscreen.contains(event.target) && event.target !== fullscreenButton) {
+      enterNativeFullscreen();
+    }
   }, true);
   document.addEventListener('keydown', function () { document.body.className = 'deck keyboard'; }, true);
   ['touchstart', 'mousedown'].forEach(function (type) {
@@ -539,13 +526,8 @@
     }
   }, false);
   fullscreenButton.addEventListener('click', toggleFullscreen, false);
-  document.addEventListener('fullscreenchange', syncFullscreen, false);
-  document.addEventListener('webkitfullscreenchange', syncFullscreen, false);
-  document.addEventListener('fullscreenerror', syncFullscreen, false);
-  document.addEventListener('webkitfullscreenerror', syncFullscreen, false);
-
   workspace = window.StudyDeckLocal.createWorkspace({
-    get: get, open: openDialog, close: function () { closeDialog(true); }, fullscreen: toggleFullscreen,
+    get: get, open: openDialog, close: function () { closeDialog(true); }, fullscreen: toggleFullscreen, notice: notice,
     navigate: navigate, freeSeconds: function (toggle) {
       if (toggle) { preferences.freeSeconds = !preferences.freeSeconds; savePreferences(); }
       return preferences.freeSeconds;

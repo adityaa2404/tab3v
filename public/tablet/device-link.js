@@ -71,6 +71,7 @@
       control.textContent = session ? 'Paired tablet' : 'Pair tablet';
       form.hidden = !!session;
       unpair.hidden = !session;
+      unpair.textContent = 'Unpair tablet';
     }
 
     function friendly(statusCode, result) {
@@ -124,10 +125,20 @@
         }
       });
     }, false);
+    get('device-dialog').studyClose = function () {
+      if (session && unpair.textContent === 'Confirm unpair') {
+        unpair.textContent = 'Unpair tablet';
+        message.textContent = 'Paired as ' + session.deviceLabel + '.';
+      }
+    };
     unpair.addEventListener('click', function () {
-      if (!session || loading || !window.confirm('Unpair this tablet? You will need a new code to reconnect.')) {
+      if (!session || loading) { return; }
+      if (unpair.textContent !== 'Confirm unpair') {
+        unpair.textContent = 'Confirm unpair';
+        message.textContent = 'Unpair this tablet? You will need a new code to reconnect.';
         return;
       }
+      unpair.textContent = 'Unpair tablet';
       setLoading(true);
       request('/api/device/logout', {}, session.csrf, function (reply, result) {
         setLoading(false);

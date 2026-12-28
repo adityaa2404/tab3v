@@ -495,7 +495,7 @@
       };
       script.onerror = function () {
         modules[name] = null;
-        if (pending.ready && name !== 'google') { window.alert('Check Wi-Fi and try again.'); }
+        if (pending.ready && name !== 'google') { ui.shell.notice('Check Wi-Fi and try again.'); }
       };
       document.head.appendChild(script);
     }
@@ -588,9 +588,9 @@
       var status = ui.shell.get(preview ? 'work-editor-error' : 'work-notice');
       function failed() {
         if (preview && (!tone || tone !== playing || !tone.studyPreview)) { return; }
-        status.textContent = 'Sound blocked. Check media volume and preview the alert.';
-        status.hidden = false;
-        if (!preview) { window.setTimeout(function () { status.hidden = true; }, 5000); }
+        var message = 'Sound blocked. Check media volume and preview the alert.';
+        if (preview) { status.textContent = message; }
+        else { ui.shell.notice(message); }
       }
       try {
         tone = tones[file] || (tones[file] = new window.Audio(file));

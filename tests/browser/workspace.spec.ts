@@ -86,7 +86,6 @@ test('M3–4 subject and topic persist, tracked Pomodoro resumes after reload an
 
 test('M5 task creation, completion, search, archive and restore survive reload', async ({ page }) => {
   const { click, dialog, save } = controls(page);
-  page.on('dialog', message => message.accept());
   await page.goto('/#tasks');
   await click('Inbox');
   await click('Add task');
@@ -101,6 +100,7 @@ test('M5 task creation, completion, search, archive and restore survive reload',
   await click('Completed');
   await expect(page.getByText('Read chapter 2')).toBeVisible();
   await click('Archive');
+  await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
   await click('Archived');
   await click('Restore');
   await click('Completed');
@@ -447,6 +447,26 @@ test('Free Timer hides seconds across reloads while counting and finishing norma
   await expect(page.locator('#work-notice')).toContainText('Countdown complete');
   await panel('pomodoro');
   await expect(timer).toHaveAttribute('aria-label', '00:25:00');
+});
+
+test('Free Timer reset uses a confirmation inside native fullscreen', async ({ page }) => {
+  const { click, dialog, save } = controls(page);
+  const fullscreen = () => page.evaluate(() => document.fullscreenElement?.id);
+  await page.goto('/#timer');
+  await click('Start');
+  await save();
+  await click('Focus display');
+  await expect.poll(fullscreen).toBe('deck-shell');
+  await click('Reset');
+  await expect(dialog).toHaveAccessibleName('Discard this timer?');
+  await expect.poll(fullscreen).toBe('deck-shell');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await click('Reset');
+  await dialog.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(fullscreen).toBe('deck-shell');
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
 });
 
 test('Pomodoro skips ready and paused breaks without losing focus credit', async ({ page }) => {

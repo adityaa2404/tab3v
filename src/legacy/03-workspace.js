@@ -130,12 +130,12 @@
 
     function change(action, onDone, onError) {
       if (!storage || !state) {
-        (onError || window.alert)('Local storage is not ready.');
+        (onError || shell.notice)('Local storage is not ready.');
         return;
       }
       storage.transaction(action, function (error, latest, result) {
         if (error) {
-          if (onError) { onError(error); } else { window.alert(error); }
+          (onError || shell.notice)(error);
           return;
         }
         state = latest;
@@ -261,8 +261,9 @@
 
     function archive(table, item, restore) {
       var warning = table === 'tasks' && !item.parentId ? ' Its subtasks will also be archived.' : '';
-      if (!restore && !window.confirm('Archive this record?' + warning)) { return; }
-      change(function (latest) { return local.archive(latest, table, item.id, !restore); });
+      function apply(latest) { return local.archive(latest, table, item.id, !restore); }
+      if (restore) { change(apply); }
+      else { openEditor('Archive this record?' + warning, [], apply, 'Archive'); }
     }
 
     function launch(kind, related) {
@@ -307,13 +308,14 @@
       ], item);
     }
     function performTimer(kind, action, id) {
-      if (action === 'reset' && !window.confirm('Reset and discard this active timer?')) { return; }
-      change(function (latest) {
+      function apply(latest) {
         var now = Date.now();
         var reconciled = local.reconcile(latest, now);
         if (reconciled && action !== 'skip') { return true; }
         return local.timerAction(latest, kind, action, now, id) || reconciled;
-      });
+      }
+      if (action === 'reset') { openEditor('Discard this timer?', [], apply, 'Reset'); }
+      else { change(apply); }
     }
     function paintTimer(time, animate) {
       var count = timerNodes.digits.length;
@@ -643,12 +645,10 @@
         change(function (latest) { return local.reconcile(latest, now); }, function (result) {
           waitingExpiry = false;
           if (result) {
-            shell.get('work-notice').textContent = expired.map(function (kind) {
+            shell.notice(expired.map(function (kind) {
               var timer = state.timer_state[kind];
               return kind === 'free' ? 'Countdown' : timer.phase === 'focus' ? 'Break' : 'Pomodoro';
-            }).join(' / ') + ' complete.';
-            shell.get('work-notice').hidden = false;
-            window.setTimeout(function () { shell.get('work-notice').hidden = true; }, 5000);
+            }).join(' / ') + ' complete.');
             expired.some(function (kind) {
               var timer = state.timer_state[kind];
               if (typeof timer.sound === 'boolean' ? timer.sound : local.preferences(state).sound !== false) {
@@ -659,8 +659,7 @@
           }
         }, function (error) {
           window.setTimeout(function () { waitingExpiry = false; }, 15000);
-          shell.get('work-notice').textContent = error;
-          shell.get('work-notice').hidden = false;
+          shell.notice(error);
         });
       }
       if (timerNodes) {

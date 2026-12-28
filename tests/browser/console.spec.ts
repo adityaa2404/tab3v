@@ -258,6 +258,7 @@ test('fullscreen on a non-clock panel hides both bars until a tap', async ({ pag
 });
 
 test('fullscreen survives screen wake and tab reload without spending a Back press', async ({ page }) => {
+  await page.clock.install();
   await page.goto('/#tasks');
   const shell = page.locator('#deck-shell');
   const header = page.locator('#deck-header');
@@ -274,6 +275,9 @@ test('fullscreen survives screen wake and tab reload without spending a Back pre
   await page.evaluate(async () => {
     await document.exitFullscreen();
     document.dispatchEvent(new Event('fullscreenchange'));
+  });
+  await page.clock.runFor(500);
+  await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
@@ -285,8 +289,12 @@ test('fullscreen survives screen wake and tab reload without spending a Back pre
   await expect(shell).toHaveClass(/is-immersive/);
   await expect(header).toBeHidden();
   await expect(title).toHaveText('Tasks');
-  await title.tap();
+  await page.getByRole('button', { name: 'Add task', exact: true }).tap();
   await expect.poll(nativeFullscreen).toBe('deck-shell');
+  const editor = page.getByRole('dialog', { name: 'Add task', exact: true });
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await title.tap();
   await expect(header).toContainText('Back (2 left)');
 
   await page.reload();
