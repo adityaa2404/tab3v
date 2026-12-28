@@ -355,7 +355,7 @@
       var running = timer && timer.status === 'running';
       var active = timer && timer.status !== 'ready';
       var focus = kind === 'pomodoro';
-      var showSeconds = focus || shell.freeSeconds();
+      var showSeconds = shell.timerSeconds(kind);
       var lead = launchData[kind];
       var title = active && timer.track ? subjectName(timer.subjectId) + (timer.topicId ? ' · ' + titleOf('topics', timer.topicId) : '')
         : focus ? 'Focus cycles' : 'Independent timer';
@@ -399,8 +399,8 @@
         actions = tools(button('Start', function () { timerSetup(kind, timer, lead); }, 'primary-button'), skip);
       }
       append(actions, button('History', function () { historyMode = kind; show('study'); }),
-        !focus && button(showSeconds ? 'Hide seconds' : 'Show seconds', function () {
-          shell.freeSeconds(true);
+        button(showSeconds ? 'Hide seconds' : 'Show seconds', function () {
+          shell.timerSeconds(kind, true);
           redraw();
         }));
       append(timerTools, tabBar, actions);

@@ -71,6 +71,7 @@
     });
     clean.last = indexOf(candidate.last) >= 0 ? candidate.last : defaults.last;
     clean.freeSeconds = candidate.freeSeconds !== false;
+    clean.pomodoroSeconds = candidate.pomodoroSeconds !== false;
     return clean;
   }
 
@@ -296,7 +297,9 @@
   }
 
   function saveSettings(event) {
-    var candidate = { last: key(current), freeSeconds: preferences.freeSeconds };
+    var candidate = {
+      last: key(current), freeSeconds: preferences.freeSeconds, pomodoroSeconds: preferences.pomodoroSeconds
+    };
     event.preventDefault();
     preferenceFields.forEach(function (name) {
       var input = get('pref-' + name);
@@ -535,9 +538,10 @@
   fullscreenButton.addEventListener('click', toggleFullscreen, false);
   workspace = window.StudyDeckLocal.createWorkspace({
     get: get, open: openDialog, close: function () { closeDialog(true); }, fitFooter: fitFooter, notice: notice,
-    navigate: navigate, freeSeconds: function (toggle) {
-      if (toggle) { preferences.freeSeconds = !preferences.freeSeconds; savePreferences(); }
-      return preferences.freeSeconds;
+    navigate: navigate, timerSeconds: function (kind, toggle) {
+      var field = kind + 'Seconds';
+      if (toggle) { preferences[field] = !preferences[field]; savePreferences(); }
+      return preferences[field];
     }
   });
   activate();

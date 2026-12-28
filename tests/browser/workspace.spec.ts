@@ -525,6 +525,14 @@ test('Free Timer hides seconds across reloads while counting and finishing norma
   await expect(page.locator('#work-notice')).toContainText('Countdown complete');
   await panel('pomodoro');
   await expect(timer).toHaveAttribute('aria-label', '00:25:00');
+  await click('Hide seconds');
+  await expect(timer).toHaveAttribute('aria-label', '00:25');
+  await panel('timer');
+  await click('Show seconds');
+  await panel('pomodoro');
+  await expect(timer).toHaveAttribute('aria-label', '00:25');
+  await page.reload();
+  await expect(timer).toHaveAttribute('aria-label', '00:25');
 });
 
 test('Free Timer reset uses a confirmation inside native fullscreen', async ({ page }) => {
@@ -556,13 +564,16 @@ test('Pomodoro skips ready and paused breaks without losing focus credit', async
   const completed = pomodoro.locator('.work-metric .work-number');
   const skip = page.locator('#deck-footer').getByRole('button', { name: 'Skip break', exact: true });
   await expect(skip).toHaveCount(0);
+  await click('Hide seconds');
   await click('Start');
   await dialog.getByLabel('Subject', { exact: true }).selectOption({ index: 1 });
   await dialog.getByLabel('Focus minutes').fill('1');
   await dialog.getByLabel('Sessions before long break').fill('2');
   await dialog.getByLabel('Ring on completion').uncheck();
   await save();
-  await page.clock.fastForward(61000);
+  await page.clock.fastForward(50000);
+  await expect(pomodoro.getByRole('timer')).toHaveAttribute('aria-label', '00:01');
+  await page.clock.fastForward(11000);
   await expect(pomodoro).toContainText('Short break · Ready · Cycle 1');
   await skip.tap();
   await expect(pomodoro).toContainText('Focus · Ready · Cycle 1');
