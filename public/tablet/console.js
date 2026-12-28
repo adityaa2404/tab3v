@@ -72,6 +72,7 @@
       clean[name] = accepted ? value : defaults[name];
     });
     clean.last = indexOf(candidate.last) >= 0 ? candidate.last : defaults.last;
+    clean.freeSeconds = candidate.freeSeconds !== false;
     return clean;
   }
 
@@ -291,7 +292,7 @@
   }
 
   function saveSettings(event) {
-    var candidate = { last: key(current) };
+    var candidate = { last: key(current), freeSeconds: preferences.freeSeconds };
     event.preventDefault();
     preferenceFields.forEach(function (name) {
       var input = get('pref-' + name);
@@ -545,7 +546,10 @@
 
   workspace = window.StudyDeckLocal.createWorkspace({
     get: get, open: openDialog, close: function () { closeDialog(true); }, fullscreen: toggleFullscreen,
-    navigate: navigate
+    navigate: navigate, freeSeconds: function (toggle) {
+      if (toggle) { preferences.freeSeconds = !preferences.freeSeconds; savePreferences(); }
+      return preferences.freeSeconds;
+    }
   });
   activate();
   deviceLink.checkPairing();

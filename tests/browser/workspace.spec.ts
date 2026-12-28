@@ -415,6 +415,40 @@ test('Pomodoro and Free Timer flip changed digits and respect reduced motion', a
   await expect(timer.locator('.is-flipping')).toHaveCount(7);
 });
 
+test('Free Timer hides seconds across reloads while counting and finishing normally', async ({ page }) => {
+  const { click, dialog, save, panel } = controls(page);
+  const start = new Date('2026-12-27T05:30:00Z');
+  await page.clock.install({ time: new Date(start.getTime() - 1000) });
+  await page.clock.pauseAt(start);
+  await page.goto('/#timer');
+  const timer = page.getByRole('timer');
+  await click('Hide seconds');
+  await expect(timer).toHaveAttribute('aria-label', '00:00');
+  await click('Start');
+  await save();
+  await page.clock.fastForward(61000);
+  await expect(timer).toHaveAttribute('aria-label', '00:01');
+  await page.reload();
+  await expect(timer).toHaveAttribute('aria-label', '00:01');
+  await click('Show seconds');
+  await expect(timer).toHaveAttribute('aria-label', '00:01:01');
+  await click('Stop & Save');
+
+  await click('Hide seconds');
+  await click('Countdown');
+  await click('Start');
+  await dialog.getByLabel('Countdown minutes').fill('0');
+  await dialog.getByLabel('Countdown seconds').fill('3');
+  await save();
+  await expect(timer).toHaveAttribute('aria-label', '00:01');
+  await page.clock.runFor(2000);
+  await expect(timer).toHaveAttribute('aria-label', '00:01');
+  await page.clock.runFor(1000);
+  await expect(page.locator('#work-notice')).toContainText('Countdown complete');
+  await panel('pomodoro');
+  await expect(timer).toHaveAttribute('aria-label', '00:25:00');
+});
+
 test('Pomodoro skips ready and paused breaks without losing focus credit', async ({ page }) => {
   const { dialog, save, click } = controls(page);
   await page.clock.install();

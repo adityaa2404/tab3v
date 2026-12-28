@@ -316,8 +316,10 @@
       });
     }
     function paintTimer(time, animate) {
-      var value = local.duration(time, true);
-      var parts = value.split(':');
+      var count = timerNodes.digits.length;
+      if (count === 2 && timerNodes.roundUp) { time = Math.ceil(time / 60000) * 60000; }
+      var parts = local.duration(time, true).split(':').slice(0, count);
+      var value = parts.join(':');
       if (timerNodes.value !== value) {
         timerNodes.value = value;
         timerNodes.frame.setAttribute('aria-label', value);
@@ -332,6 +334,7 @@
       var running = timer && timer.status === 'running';
       var active = timer && timer.status !== 'ready';
       var focus = kind === 'pomodoro';
+      var showSeconds = focus || shell.freeSeconds();
       var lead = launchData[kind];
       var title = active && timer.track ? subjectName(timer.subjectId) + (timer.topicId ? ' · ' + titleOf('topics', timer.topicId) : '')
         : focus ? 'Focus cycles' : 'Independent timer';
@@ -354,8 +357,8 @@
           button('Countdown', function () { filters.freeMode = 'countdown'; redraw(); }, filters.freeMode === 'countdown' ? 'is-selected' : ''));
       if (active) { tabBar.hidden = true; }
       presets.addEventListener('change', function () { filters.preset = presets.value; redraw(); }, false);
-      timerNodes = { kind: kind, frame: frame, digits: [] };
-      for (var index = 0; index < 3; index += 1) {
+      timerNodes = { kind: kind, frame: frame, digits: [], roundUp: !!(active && timer.planned) };
+      for (var index = 0; index < (showSeconds ? 3 : 2); index += 1) {
         var group = node('span', 'work-flap');
         group.setAttribute('aria-hidden', 'true');
         frame.appendChild(group);
@@ -374,6 +377,10 @@
         actions = tools(button('Start', function () { timerSetup(kind, timer, lead); }, 'primary-button'), skip);
       }
       append(actions, button('History', function () { filters.studyMode = kind; show('study'); }),
+        !focus && button(showSeconds ? 'Hide seconds' : 'Show seconds', function () {
+          shell.freeSeconds(true);
+          redraw();
+        }),
         button('Focus display', shell.fullscreen));
       append(target, append(node('div', 'work-band timer-actions'), actions,
         focus ? metric('Completed today', String(today.completed), local.duration(today.total) + ' focus') : quiet('Independent of Pomodoro')));

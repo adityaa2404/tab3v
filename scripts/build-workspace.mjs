@@ -5,7 +5,7 @@ import { minify } from 'terser';
 const folder = new URL('../src/legacy/', import.meta.url);
 const files = (await readdir(folder)).filter(file => file.endsWith('.js')).sort();
 const cities = JSON.parse(await readFile(new URL('../src/server/cities.json', import.meta.url), 'utf8'));
-const sources = { 'cities.js': 'var studyCities = ' + JSON.stringify(Object.keys(cities)) + ';' };
+const sources = { 'cities.js': 'var studyCities = ' + JSON.stringify(Object.keys(cities).join('|')) + ".split('|');" };
 for (const file of files) {
   sources[file] = await readFile(new URL(file, folder), 'utf8');
   parse(sources[file], { ecmaVersion: 5 });
@@ -17,9 +17,12 @@ for (const name of ['app.js', 'console-clock.js', 'device-link.js', 'console.js'
 }
 // Only rename private ES5 methods within the same bundle. Keep persisted fields,
 // public browser interfaces and server wire formats intact.
-const helpers = /^(?:calendarTime|timerAction|manualSession|startTimer|updateLap|dateAt|timeAt|rows|duration|summary|reconcile|invalid|completeTask|localSettings|exportState|readBackup|mergeBackup|createWorkspace|openEditor|subjectName|choices|redraw|updateMeasureButton|createDeviceLink|createClock|bindSwipe|checkPairing|archivedSubjects|archivedTopics|historyArchived|studyPeriod|taskPriority|calendarDate|resourceSearch|taskSubject|studyMode|studyRank|taskSearch|freeMode|resourceView|timerSetup|subjectTitle|toolset|splitView|redrawDashboard|createPlanner|manualRecord|subjectLabel|taskViewId|localPreferences|assignTopic|loadSession|runAction|stateOf|createFlaps|renderFlaps|canFlip|heatSubject|record|planning|metric|upcoming|important|fresh|copy|links|quiet|heading|editor|navigate|swipeTile|studyLow|studyHigh|tiles|outgoing|incoming|launch|change|element|card|digits|frame|timeout)$/;
+const helpers = /^(?:calendarTime|timerAction|manualSession|startTimer|updateLap|dateAt|timeAt|rows|duration|summary|reconcile|invalid|completeTask|localSettings|exportState|readBackup|mergeBackup|createWorkspace|openEditor|subjectName|choices|redraw|updateMeasureButton|createDeviceLink|createClock|bindSwipe|checkPairing|archivedSubjects|archivedTopics|historyArchived|studyPeriod|taskPriority|calendarDate|resourceSearch|taskSubject|studyMode|studyRank|taskSearch|freeMode|resourceView|timerSetup|subjectTitle|toolset|splitView|redrawDashboard|createPlanner|manualRecord|subjectLabel|taskViewId|localPreferences|assignTopic|loadSession|runAction|stateOf|createFlaps|renderFlaps|canFlip|heatSubject|record|planning|metric|upcoming|important|fresh|copy|links|quiet|heading|editor|navigate|swipeTile|studyLow|studyHigh|tiles|outgoing|incoming|launch|change|element|card|digits|frame|timeout|archive|node|append|button|edit|field|row|empty|running|fullscreen|roundUp|ready|enter|render|shell|seed|stale|tick)$/;
 // Give the shared browser globals short local names in the generated ES5 bundle.
-const bundle = '(function(window,document){\n' + Object.values(sources).join('\n;\n') + '\n}(window,document));';
+const body = Object.values(sources).join('\n;\n')
+  .replace(/\.(getAttribute|setAttribute)\('aria-label'(?=[,)])/g, '.$1(ariaLabel')
+  .replace(/\.addEventListener\('click',/g, '.addEventListener(clickEvent,');
+const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click";\n' + body + '\n}(window,document));';
 const { code } = await minify(bundle, {
   ecma: 5, toplevel: true, compress: { passes: 3 }, mangle: { properties: { regex: helpers } }
 });
