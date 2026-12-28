@@ -189,6 +189,7 @@
   function renderChrome() {
     var immersive = focused || fullscreen;
     var onClock = visible === clockIndex;
+    var onTimer = /^(timer|pomodoro)$/.test(key(visible));
     var fullscreenLabel = fullscreen ? 'Back (' + remaining + ' left)' : 'Fullscreen';
     get('page-title').textContent = visible === 0 ? 'StudyDeck' : panels[visible].getAttribute('data-title');
     shell.className = immersive ? 'deck-shell is-immersive' + (controlsVisible ? ' has-bars' : '') : 'deck-shell';
@@ -196,7 +197,7 @@
     get('immersive-name').hidden = !immersive || controlsVisible;
     header.className = onClock ? 'deck-header has-clock-tools' : 'deck-header';
     header.hidden = immersive && !controlsVisible;
-    footer.hidden = !controlsVisible;
+    footer.hidden = !controlsVisible && (immersive || !onTimer);
     displayButton.hidden = !onClock;
     get('clock-controls').hidden = !onClock;
     displayButton.setAttribute('aria-expanded', String(controlsVisible));
@@ -204,8 +205,13 @@
     headerFullscreen.setAttribute('aria-label', fullscreenLabel);
     headerFullscreen.title = fullscreenLabel;
     get('header-fullscreen-label').textContent = fullscreenLabel;
-    fullscreenButton.textContent = fullscreenLabel;
+    fullscreenButton.textContent = onTimer && !fullscreen ? 'Focus display' : fullscreenLabel;
     focusButton.textContent = focused ? 'Exit distraction-free' : 'Distraction-free';
+    fitFooter();
+  }
+
+  function fitFooter() {
+    view.style.bottom = footer.offsetHeight + 'px';
   }
 
   function toggleControls() {
@@ -488,6 +494,7 @@
   document.addEventListener('visibilitychange', syncVisibility, false);
   document.addEventListener('webkitvisibilitychange', syncVisibility, false);
   window.addEventListener('pageshow', syncVisibility, false);
+  window.addEventListener('resize', fitFooter, false);
 
   get('open-settings').addEventListener('click', openSettings, false);
   get('preferences').addEventListener('submit', saveSettings, false);
@@ -527,7 +534,7 @@
   }, false);
   fullscreenButton.addEventListener('click', toggleFullscreen, false);
   workspace = window.StudyDeckLocal.createWorkspace({
-    get: get, open: openDialog, close: function () { closeDialog(true); }, fullscreen: toggleFullscreen, notice: notice,
+    get: get, open: openDialog, close: function () { closeDialog(true); }, fitFooter: fitFooter, notice: notice,
     navigate: navigate, freeSeconds: function (toggle) {
       if (toggle) { preferences.freeSeconds = !preferences.freeSeconds; savePreferences(); }
       return preferences.freeSeconds;

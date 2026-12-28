@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 test('the tablet page links a standalone manifest with icons and an install worker', async ({ context, page, request }) => {
   await page.goto('/');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
+  await expect(page.locator('script[src*="workspace.js"]')).toHaveAttribute('src', /\/tablet\/workspace\.js\?v=[a-f0-9]{10}$/);
+  await expect(page.locator('link[rel="stylesheet"]')).toHaveAttribute('href', /\/tablet\/deck\.css\?v=[a-f0-9]{10}$/);
   const response = await request.get('/manifest.webmanifest');
   expect(response.ok()).toBe(true);
   expect(response.headers()['content-type']).toContain('application/manifest+json');

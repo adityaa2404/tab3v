@@ -1,4 +1,5 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { parse } from 'acorn';
 import { minify } from 'terser';
 
@@ -34,7 +35,11 @@ const css = styles.join('\n').replace(/\s+/g, ' ').replace(/\s*([{},;])\s*/g, '$
 await writeFile(new URL('deck.css', tablet), css + '\n');
 
 // Drop indentation between block tags, keeping whitespace inside text.
-const html = await readFile(new URL('index.html', folder), 'utf8');
+const versions = { 'deck.css': css, 'workspace.js': code };
+const html = (await readFile(new URL('index.html', folder), 'utf8')).replace(
+  /"\/tablet\/(deck\.css|workspace\.js)"/g,
+  (_, asset) => '"/tablet/' + asset + '?v=' + createHash('sha256').update(versions[asset]).digest('hex').slice(0, 10) + '"',
+);
 // Keep button types in forms and retain the width/height used by legacy inputs.
 const shortHtml = html.replace(/<form\b[\s\S]*?<\/form>|<button\b[^>]*>/g, tag =>
   tag.startsWith('<button') ? tag.replace(' type="button"', '') : tag);

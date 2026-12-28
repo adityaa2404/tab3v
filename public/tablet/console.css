@@ -130,7 +130,7 @@ html, body { height: 100%; }
 #immersive-name { position: absolute; top: 0; left:25%; width:50%; height:35px; border:0; padding:0; background:#000; cursor:pointer; text-align: center; color: #bbb; font:600 19px/35px "Barlow Condensed",Arial,sans-serif; text-transform: uppercase; letter-spacing: 2px; }
 .is-immersive .deck-view { top: 35px; }
 .is-immersive .menu-panel { padding-top: 4px; padding-bottom: 5px; }
-.is-immersive.has-bars .deck-view { top: 67px; bottom: 57px; }
+.is-immersive.has-bars .deck-view { top: 67px; }
 .deck-view [data-panel=dashboard],.deck-view [data-panel=timer],.deck-view [data-panel=pomodoro] {
   height:100%; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
 }

@@ -5,7 +5,8 @@ function controls(page: Page) {
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click();
   async function panel(id: string) {
     await page.evaluate(hash => { location.hash = hash; }, id);
-    await expect(page.locator('#work-' + id + ' button').first()).toBeVisible();
+    const area = id === 'timer' || id === 'pomodoro' ? '#timer-tools' : '#work-' + id;
+    await expect(page.locator(area + ' button:visible').first()).toBeVisible();
   }
   async function save() {
     await dialog.locator('[type=submit]').click();
@@ -160,9 +161,13 @@ test('fullscreen leaves the first tap available and centers the timer and dashbo
   await page.goto('/#pomodoro');
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap();
   const title = page.locator('#immersive-name');
+  const footer = page.locator('#deck-footer');
+  await expect(footer.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   await tap('Focus display');
   await expect(title).toHaveText('Pomodoro');
   await expect(title).toBeVisible();
+  await expect(footer).toBeHidden();
+  await title.tap();
   await tap('Start');
   const dialog = page.locator('#work-editor');
   await dialog.getByLabel('Subject', { exact: true }).selectOption({ label: 'OS' });
@@ -171,6 +176,7 @@ test('fullscreen leaves the first tap available and centers the timer and dashbo
   await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
   await tap('Resume');
   await tap('Pause');
+  await page.getByRole('timer').tap();
   await expect(page.locator('#deck-header')).toBeHidden();
   async function centered(id: string) {
     const bounds = await page.locator(id).boundingBox();
@@ -178,6 +184,7 @@ test('fullscreen leaves the first tap available and centers the timer and dashbo
     expect(Math.abs(bounds!.y + bounds!.height / 2 - view!.y - view!.height / 2)).toBeLessThan(6);
   }
   await centered('#work-pomodoro');
+  await title.tap();
   await tap('History');
   await expect(page).toHaveURL(/#study$/);
   await expect(title).toHaveText('Study Overview');
@@ -422,6 +429,9 @@ test('Free Timer hides seconds across reloads while counting and finishing norma
   await page.clock.pauseAt(start);
   await page.goto('/#timer');
   const timer = page.getByRole('timer');
+  const footer = page.locator('#deck-footer');
+  await expect(footer.getByRole('button', { name: 'Hide seconds' })).toBeVisible();
+  await expect(page.locator('#work-timer').getByRole('button', { name: 'Hide seconds' })).toHaveCount(0);
   await click('Hide seconds');
   await expect(timer).toHaveAttribute('aria-label', '00:00');
   await click('Start');
@@ -430,6 +440,13 @@ test('Free Timer hides seconds across reloads while counting and finishing norma
   await expect(timer).toHaveAttribute('aria-label', '00:01');
   await page.reload();
   await expect(timer).toHaveAttribute('aria-label', '00:01');
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect(footer.getByRole('button', { name: 'Show seconds' })).toBeVisible();
+  await expect.poll(async () => {
+    const content = (await page.locator('#deck-view').boundingBox())!;
+    const controls = (await footer.boundingBox())!;
+    return content.y + content.height - controls.y;
+  }).toBeLessThanOrEqual(1);
   await click('Show seconds');
   await expect(timer).toHaveAttribute('aria-label', '00:01:01');
   await click('Stop & Save');
@@ -457,6 +474,7 @@ test('Free Timer reset uses a confirmation inside native fullscreen', async ({ p
   await save();
   await click('Focus display');
   await expect.poll(fullscreen).toBe('deck-shell');
+  await page.locator('#immersive-name').tap();
   await click('Reset');
   await expect(dialog).toHaveAccessibleName('Discard this timer?');
   await expect.poll(fullscreen).toBe('deck-shell');
@@ -475,7 +493,7 @@ test('Pomodoro skips ready and paused breaks without losing focus credit', async
   await page.goto('/#pomodoro');
   const pomodoro = page.locator('#work-pomodoro');
   const completed = pomodoro.locator('.work-metric .work-number');
-  const skip = pomodoro.getByRole('button', { name: 'Skip break', exact: true });
+  const skip = page.locator('#deck-footer').getByRole('button', { name: 'Skip break', exact: true });
   await expect(skip).toHaveCount(0);
   await click('Start');
   await dialog.getByLabel('Subject', { exact: true }).selectOption({ index: 1 });

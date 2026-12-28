@@ -84,6 +84,10 @@
     var launchData = { pomodoro: {}, free: {} };
     var pendingSetup = '';
     var timerNodes;
+    var timerTools = node('div', 'clock-controls');
+    var footer = shell.get('deck-footer');
+    timerTools.id = 'timer-tools';
+    footer.insertBefore(timerTools, footer.firstChild);
     var editor = shell.get('work-editor-fields');
     var editorForm = shell.get('work-editor-form');
     var errorNode = shell.get('work-editor-error');
@@ -116,6 +120,7 @@
     function render(name) {
       var target = shell.get('work-' + name);
       var scroll = shell.get('deck-view').scrollTop;
+      timerTools.textContent = '';
       if (target && renderers[name]) {
         timerNodes = null;
         target.textContent = '';
@@ -126,6 +131,7 @@
         }
         shell.get('deck-view').scrollTop = scroll;
       }
+      shell.fitFooter();
     }
 
     function change(action, onDone, onError) {
@@ -369,7 +375,8 @@
       frame.setAttribute('role', 'timer');
       paintTimer(amount, false);
       target.className = 'work-screen work-timer';
-      append(target, append(node('div', 'work-band'), heading(title), tabBar), frame);
+      append(target, append(node('div', 'work-band'), heading(title),
+        focus && metric('Completed today', String(today.completed), local.duration(today.total) + ' focus')), frame);
       if (active) {
         actions = tools(button(running ? 'Pause' : 'Resume', function () { performTimer(kind, running ? 'pause' : 'resume'); }, 'accent-button'),
           skip || button('Stop & Save', function () { performTimer(kind, 'stop'); }),
@@ -382,10 +389,8 @@
         !focus && button(showSeconds ? 'Hide seconds' : 'Show seconds', function () {
           shell.freeSeconds(true);
           redraw();
-        }),
-        button('Focus display', shell.fullscreen));
-      append(target, append(node('div', 'work-band timer-actions'), actions,
-        focus ? metric('Completed today', String(today.completed), local.duration(today.total) + ' focus') : quiet('Independent of Pomodoro')));
+        }));
+      append(timerTools, tabBar, actions);
       if (focus && !active) {
         local.rows(state, 'presets', true).forEach(function (item) {
           append(target, row(item.name, 'Archived preset', tools(button('Restore', function () { archive('presets', item, true); }))));

@@ -123,10 +123,7 @@
 .compact-clock { white-space: nowrap; text-align: center; }
 .compact-clock .clock-flap:nth-child(3) { margin-left: .28em; }
 .compact-clock .clock-flap:nth-child(3):before { content: ":"; position: absolute; top: 0; left: -.27em; }
-.work-timer .timer-actions { border-top: 1px solid #333; padding-top: 9px; }
-.timer-actions .work-metric { text-align: right; background: transparent; padding: 0; }
-.work-timer .work-tools .deck-button { font: 600 19px/22px "Barlow Condensed",Arial,sans-serif; text-transform: uppercase; }
-.work-timer .timer-actions .deck-button { padding: 12px 18px; }
+.work-timer .work-metric { text-align: right; background: transparent; padding: 0; }
 @media (min-height:540px) and (min-width:800px) {
   .is-immersive .work-time { font-size: 16vw; }
 }
@@ -152,7 +149,6 @@
   .work-column,.work-column + .work-column { width: 100%; padding: 7px 0; border-left: 0; }
   .work-metric,.work-study-totals .work-metric { width: 49%; }
   .work-field span { width: 38%; }
-  .work-timer .timer-actions .deck-button { padding: 10px; }
   .work-dashboard-clock { font-size: 54px; }
   .dashboard-dateline .work-heading { font-size: 25px; }
   .work-row { display: block; }

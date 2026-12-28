@@ -61,15 +61,15 @@ for (const name of ['index.html', 'compatibility.html', 'report-paste.html']) {
   assert.ok(html, `${name} must be present`);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);
   assert.doesNotMatch(html, /_next\/|supabase|\son\w+\s*=|<iframe\b|<style\b|\sstyle\s*=/i);
-  const scripts = [...html.matchAll(/<script\s+src="\/tablet\/([\w.-]+\.js)"(?:\s+async)?\s*>\s*<\/script>/gi)];
+  const scripts = [...html.matchAll(/<script\s+src="\/tablet\/([\w.-]+\.js)(?:\?v=[a-f0-9]{10})?"(?:\s+async)?\s*>\s*<\/script>/gi)];
   assert.equal(scripts.length, [...html.matchAll(/<script\b/gi)].length, `${name}: use only local classic scripts`);
   for (const [, asset] of scripts) assert.ok(assets.has(asset), `${name}: missing ${asset}`);
   const entry = new Set([name]);
   for (const [, target] of html.matchAll(/\s(?:src|href)\s*=\s*"([^"]+)"/gi)) {
     if (/^#[a-z]+$/.test(target)) continue;
     if (name === 'index.html' && target === '/manifest.webmanifest') continue;
-    assert.match(target, /^\/tablet\/[\w.-]+$/);
-    const asset = target.slice('/tablet/'.length);
+    assert.match(target, /^\/tablet\/[\w.-]+(?:\?v=[a-f0-9]{10})?$/);
+    const asset = target.slice('/tablet/'.length).split('?')[0];
     assert.ok(assets.has(asset), `${name}: missing ${target}`);
     if (/\.(js|css)$/.test(asset)) entry.add(asset);
   }
