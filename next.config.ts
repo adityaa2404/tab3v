@@ -12,7 +12,7 @@ const config: NextConfig = {
           { key: 'Referrer-Policy', value: 'no-referrer' },
           {
             key: 'Content-Security-Policy',
-            value: "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            value: "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
           },
         ],
       },

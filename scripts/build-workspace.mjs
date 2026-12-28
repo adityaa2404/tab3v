@@ -40,4 +40,4 @@ const shortHtml = html.replace(/<form\b[\s\S]*?<\/form>|<button\b[^>]*>/g, tag =
   tag.startsWith('<button') ? tag.replace(' type="button"', '') : tag);
 await writeFile(new URL('index.html', tablet), shortHtml.replace(/>\s*\n\s*</g, '><')
   .replace(/<\/option>(?=<(?:option\b|\/select>))/g, '')
-  .replace(/<[a-z][^<>]*>/gi, tag => tag.replace(/ (id|class|role|for|value|type|aria-[\w-]+|data-[\w-]+)="([\w-]+)"/g, ' $1=$2')).trim() + '\n');
+  .replace(/<[a-z][^<>]*>/gi, tag => tag.replace(/ (id|class|role|for|value|type|rel|charset|aria-[\w-]+|data-[\w-]+)="([\w-]+)"/g, ' $1=$2')).trim() + '\n');

@@ -16,6 +16,10 @@ Open `http://127.0.0.1:3000` on the laptop. To use a tablet on the same private 
 
 Study records are stored on the tablet. For optional sign-in and device pairing, configure Supabase using `.env.example` and the SQL migrations in `supabase/migrations/`.
 
+## Add StudyDeck to Android home screen
+
+Open the hosted tablet page in Chrome, choose **Add to Home screen**, and launch StudyDeck from the new icon. StudyDeck requests a standalone window without the Chrome address bar. A fresh launch needs a connection to the hosted app. Support on the physical KitKat tablet depends on its Chrome and launcher.
+
 ## Google Calendar and Drive
 
 1. In Google Cloud, enable the Calendar and Drive APIs. Configure Google Auth Platform for an external app in **Testing** and add your test Google account under **Test users**.
