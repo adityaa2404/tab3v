@@ -27,17 +27,18 @@
     });
   }
 
-  local.google = function (status, list, from, to, month, selected, get, row, button, dateAt, timeAt) {
+  local.google = function (status, list, from, to, month, selected, get, row, button, dateAt, timeAt, provider) {
     var calendar = typeof from === 'number';
-    var name = calendar ? 'Google Calendar' : 'Google Drive';
-    var url = '/api/google/' + (calendar ? 'calendar?from=' + from + '&to=' + (month ? from + 42 * local.day : to) : 'drive');
+    var tasks = provider === 'tasks';
+    var name = calendar ? 'Google Calendar' : tasks ? 'Google Tasks' : 'Google Drive';
+    var url = '/api/google/' + (calendar ? 'calendar?from=' + from + '&to=' + (month ? from + 42 * local.day : to) : tasks ? 'tasks' : 'drive');
     var label = document.createElement('span');
     var results = document.createElement('div');
     var refresh = button('Refresh', function () { update(true); });
     var messages = {
       disconnected: 'Connect in laptop Admin',
       reauthorize: 'Reconnect in laptop Admin',
-      'private': 'Use HTTPS to see files'
+      'private': 'Use HTTPS to see ' + (tasks ? 'tasks' : 'files')
     };
     var marked = [];
     label.className = 'work-status';
@@ -83,6 +84,10 @@
       }
       results.appendChild(row(item.name, 'Google Drive' + (item.modified ? ' · ' + item.modified.slice(0, 10) : ''), open));
     }
+    function task(item) {
+      var detail = [item.completed ? 'Completed' : 'Open', item.due && 'Due ' + item.due, item.list];
+      results.appendChild(row(item.name, detail.filter(Boolean).join(' · ')));
+    }
     function show(error, reply, at) {
       if (!document.documentElement.contains(status)) { return; }
       var detail;
@@ -93,10 +98,10 @@
       if (error || !reply || reply.status !== 'connected' || !Array.isArray(reply.items)) {
         detail = error || (reply && messages[reply.status]) || 'Unavailable';
       } else {
-        reply.items.forEach(function (item) { if (item) { (calendar ? event : file)(item); } });
-        detail = calendar ? 'Read only' : 'App files';
-        if (!reply.items.length) { detail = calendar ? 'No events' : 'No shared files yet'; }
-        if (reply.truncated) { detail += ' · First 300 only'; }
+        reply.items.forEach(function (item) { if (item) { (calendar ? event : tasks ? task : file)(item); } });
+        detail = calendar || tasks ? 'Read only' : 'App files';
+        if (!reply.items.length) { detail = calendar ? 'No events' : tasks ? 'No tasks' : 'No shared files yet'; }
+        if (reply.truncated) { detail += ' · Results limited'; }
         detail += ' · Updated ' + timeAt(at || Date.now());
       }
       label.textContent = name + ' · ' + detail + ' ';

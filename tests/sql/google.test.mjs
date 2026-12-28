@@ -16,7 +16,11 @@ test('Google consent, private storage, live lists and disconnect through the shi
     redirect: 'http://127.0.0.1:3000/integrations/google/callback',
   };
   const binding = randomBytes(32).toString('base64url');
-  const scope = { calendar: 'https://www.googleapis.com/auth/calendar.events.readonly', drive: 'https://www.googleapis.com/auth/drive.file' };
+  const scope = {
+    calendar: 'https://www.googleapis.com/auth/calendar.events.readonly',
+    drive: 'https://www.googleapis.com/auth/drive.file',
+    tasks: 'https://www.googleapis.com/auth/tasks.readonly',
+  };
   let challenge, selected, revoked, created, missingScope;
   async function send(url, options) {
     if (url.endsWith('/token')) {
@@ -39,6 +43,16 @@ test('Google consent, private storage, live lists and disconnect through the shi
       assert.equal(new URL(url).searchParams.get('singleEvents'), 'true');
       return Response.json({ items: [{ summary: '<Test>', start: { date: '2026-12-28' }, end: { date: '2026-12-29' } }] });
     }
+    if (url.startsWith('https://tasks.googleapis.com/')) {
+      assert.equal(options.method, undefined);
+      if (url.includes('/users/@me/lists')) return Response.json({ items: [{ id: 'study/list', title: 'School' }] });
+      assert.match(url, /lists\/study%2Flist\/tasks/);
+      assert.equal(new URL(url).searchParams.get('showHidden'), 'true');
+      return Response.json({ items: [
+        { title: 'Last week', status: 'completed' },
+        { title: 'Revise', status: 'needsAction', due: '2026-12-30T00:00:00Z', notes: 'Private notes' },
+      ] });
+    }
     if (url.includes('generateIds')) return Response.json({ ids: ['drive-file-id'] });
     if (options.method === 'POST') {
       created = JSON.parse(options.body);
@@ -53,7 +67,7 @@ test('Google consent, private storage, live lists and disconnect through the shi
   await db.exec('set role authenticated');
   await assert.rejects(run('status'), /permission denied/);
   await db.exec('set role service_role');
-  for (selected of ['calendar', 'drive']) {
+  for (selected of ['calendar', 'tasks', 'drive']) {
     const begin = await run('begin');
     const query = new URL(begin.url).searchParams;
     assert.equal(query.get('scope'), 'openid ' + scope[selected]);
@@ -72,6 +86,12 @@ test('Google consent, private storage, live lists and disconnect through the shi
       const events = await run('list', { from: 0, to: 86400000 });
       assert.equal(events.items[0].name, '<Test>');
       assert.equal(events.items[0].allDay, true);
+    } else if (selected === 'tasks') {
+      assert.deepEqual((await run('list')).items, [
+        { name: 'Revise', list: 'School', due: '2026-12-30', completed: false },
+        { name: 'Last week', list: 'School', due: '', completed: true },
+      ]);
+      assert.equal((await run('create')).status, 'invalid');
     } else {
       const { id } = await run('list', { reserveId: true });
       assert.equal((await run('create', { id, name: 'notes.txt' })).status, 'created');
@@ -80,9 +100,9 @@ test('Google consent, private storage, live lists and disconnect through the shi
   }
   revoked = true;
   assert.equal((await run('list')).status, 'reauthorize');
-  assert.deepEqual((await run('status')).connections, { drive: 'reauthorize', calendar: 'connected' });
+  assert.deepEqual((await run('status')).connections, { drive: 'reauthorize', calendar: 'connected', tasks: 'connected' });
   await run('disconnect');
-  assert.deepEqual((await run('status')).connections, { calendar: 'connected' });
+  assert.deepEqual((await run('status')).connections, { calendar: 'connected', tasks: 'connected' });
   missingScope = true;
   const denied = new URL((await run('begin')).url).searchParams;
   challenge = denied.get('code_challenge');

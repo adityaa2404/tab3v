@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('separate consent on laptop, paired reads and disconnect on tablet', async ({ page, browser, baseURL }) => {
   expect((await page.request.get('/api/google/drive')).status()).toBe(401);
+  expect((await page.request.get('/api/google/tasks')).status()).toBe(401);
   await page.goto('/admin');
   await page.getByLabel('Email').fill('bob@example.test');
   await page.getByLabel('Password').fill('fixture-device-test');
@@ -10,11 +11,12 @@ test('separate consent on laptop, paired reads and disconnect on tablet', async 
   await page.route('https://accounts.google.com/**', route => {
     const params = new URL(route.request().url()).searchParams;
     const redirect = new URL(params.get('redirect_uri')!);
-    redirect.searchParams.set('code', params.get('scope')!.includes('calendar') ? 'calendar' : 'drive');
+    const scope = params.get('scope') || '';
+    redirect.searchParams.set('code', scope.includes('calendar') ? 'calendar' : scope.includes('tasks.readonly') ? 'tasks' : 'drive');
     redirect.searchParams.set('state', params.get('state')!);
     return route.fulfill({ contentType: 'text/html', body: '<a href="' + redirect.href + '">Allow</a>' });
   });
-  for (const service of ['Calendar', 'Drive']) {
+  for (const service of ['Calendar', 'Drive', 'Tasks']) {
     const form = page.getByRole('button', { name: 'Connect ' + service, exact: true }).locator('..');
     const csrf = await form.locator('input[name=csrf]').inputValue();
     const consent = await page.request.post('/admin', {
@@ -59,6 +61,24 @@ test('separate consent on laptop, paired reads and disconnect on tablet', async 
     await calendar.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(event).toBeVisible();
     await expect.poll(() => calendarReads).toBe(2);
+    await calendar.getByRole('button', { name: 'Next month', exact: true }).click();
+    await expect(calendar.getByRole('heading', { name: '2027-01', exact: true })).toBeVisible();
+    await calendar.getByRole('button', { name: 'Previous month', exact: true }).click();
+    await expect(calendar.getByRole('heading', { name: '2026-12', exact: true })).toBeVisible();
+    await calendar.getByRole('button', { name: 'Today', exact: true }).click();
+    await expect(event).toBeVisible();
+    await screen.goto('/#tasks');
+    const tasks = screen.locator('#work-tasks');
+    await tasks.getByRole('button', { name: 'Google Tasks', exact: true }).click();
+    await expect(tasks.locator('.work-row').first()).toContainText('Solve <problems>');
+    await expect(tasks.locator('.work-row').first()).toContainText('Due 2026-12-30');
+    await expect(tasks.locator('.work-row').last()).toContainText('Completed');
+    await expect(tasks.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+    await page.goto('/admin');
+    await page.getByRole('button', { name: 'Disconnect Tasks' }).click();
+    await tasks.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(tasks).toContainText('Connect in laptop Admin');
+    await expect(tasks.getByText('Solve <problems>')).toHaveCount(0);
     await screen.goto('/#drive');
     await expect(screen.getByText('Study guide.pdf', { exact: true })).toBeVisible();
     await page.goto('/admin');

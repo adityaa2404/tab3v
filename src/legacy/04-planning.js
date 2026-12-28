@@ -102,7 +102,8 @@
     }
     function tasks(target, now) {
       var taskTabs = [['today', 'Today'], ['upcoming', 'Upcoming'], ['inbox', 'Inbox'], ['done', 'Completed'],
-        ['archived', 'Archived']];
+        ['archived', 'Archived'], ['google', 'Google Tasks']];
+      var cloud = filters.tasks === 'google';
       var today = local.dateAt(now);
       var archived = filters.tasks === 'archived';
       var state = ui.state();
@@ -127,8 +128,15 @@
       subject.addEventListener('change', function () { filters.taskSubject = this.value; ui.redraw(); }, false);
       append(target, append(node('div', 'work-band'), tabs(taskTabs, filters.tasks, function (value) {
         filters.tasks = value; ui.redraw();
-      }), button('Add task', function () { editTask(); }, 'primary-button')),
-      tools(priority, subject, searchable('Search tasks', filters.taskSearch, function (value) {
+      }), !cloud && button('Add task', function () { editTask(); }, 'primary-button')));
+      if (cloud) {
+        var status = node('div', 'work-band');
+        var results = node('section', 'work-section');
+        append(target, status, results);
+        google('tasks', status, results);
+        return;
+      }
+      append(target, tools(priority, subject, searchable('Search tasks', filters.taskSearch, function (value) {
         filters.taskSearch = value.trim(); ui.redraw();
       })));
       if (!list.length) { append(target, empty('No tasks in this view.')); }
@@ -203,10 +211,11 @@
       var first = local.calendarTime(month + '-01');
       var gridStart = first - (((new Date(first + 19800000).getUTCDay() + 6) % 7) * local.day);
       var calendarMode = filters.calendar;
+      var monthView = calendarMode === 'month';
       var from = calendarMode === 'week' ? monday : stamp;
       var to = from + (calendarMode === 'agenda' ? 8 : calendarMode === 'week' ? 7 : 1) * local.day;
       function move(delta) {
-        if (calendarMode === 'month') {
+        if (monthView) {
           var bits = month.split('-');
           filters.calendarDate = local.dateAt(Date.UTC(Number(bits[0]), Number(bits[1]) - 1 + delta, 1));
         } else {
@@ -215,12 +224,13 @@
         ui.redraw();
       }
       var cloud = node('div');
+      var nav = tools(button(monthView ? 'Previous month' : 'Previous date', function () { move(-1); }),
+        button('Today', function () { filters.calendarDate = ''; ui.redraw(); }),
+        button(monthView ? 'Next month' : 'Next date', function () { move(1); }));
       append(target, append(node('div', 'work-band'), append(node('div'), heading(selected), cloud),
         tools(button('New draft', function () { editDraft(null, selected); }, 'primary-button'))),
       append(node('div', 'work-band'), tabs([['agenda', 'Agenda'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['archived', 'Archived']],
-        calendarMode, function (mode) { filters.calendar = mode; ui.redraw(); }),
-      tools(button('Previous date', function () { move(-1); }), button('Today', function () { filters.calendarDate = ''; ui.redraw(); }),
-        button('Next date', function () { move(1); }))));
+        calendarMode, function (mode) { filters.calendar = mode; ui.redraw(); }), !monthView && nav));
       var entries = calendarMode === 'archived' ? local.rows(ui.state(), 'drafts', true).map(function (item) {
         return { item: item, start: item.start, end: item.end };
       }) : occurrences(from, to);
@@ -235,10 +245,11 @@
               button('Archive', function () { ui.archive('drafts', entry.item); }))));
       });
       if (!entries.length) { append(list, empty('No local drafts in this view.')); }
-      append(target, calendarMode === 'month' ? ui.split(append(node('section', 'work-section'), heading(month),
+      append(target, monthView ? ui.split(append(node('section', 'work-section'),
+        append(node('div', 'work-band'), heading(month), nav),
         monthGrid(gridStart, month, selected, occurrences(gridStart, gridStart + 42 * local.day), local.dateAt(now))), list) : list);
       if (calendarMode !== 'archived') {
-        google(cloud, list, calendarMode === 'month' ? gridStart : from, to, calendarMode === 'month', selected);
+        google('calendar', cloud, list, monthView ? gridStart : from, to, monthView, selected);
       }
     }
 
@@ -309,7 +320,7 @@
       append(node('div', 'work-band'), tabs([['all', 'All resources'], ['subjects', 'By subject'], ['backups', 'Backups'], ['archived', 'Archived']],
         resourceView, function (value) { filters.resourceView = value; ui.redraw(); }), resourceView !== 'backups' &&
         searchable('Search resources', filters.resourceSearch, function (value) { filters.resourceSearch = value.trim(); ui.redraw(); })));
-      if (resourceView === 'all') { google(cloud, target, filters.resourceSearch); }
+      if (resourceView === 'all') { google('drive', cloud, target, filters.resourceSearch); }
       if (resourceView === 'backups') {
         append(target, append(node('section', 'work-section'), heading('Local backup'), quiet('Export a JSON copy or merge records missing from this tablet.'),
           tools(button('Export JSON', backupExport, 'primary-button'), button('Restore from JSON', backupImport))));
@@ -332,9 +343,9 @@
       }
     }
 
-    function google(status, list, from, to, month, selected) {
+    function google(provider, status, list, from, to, month, selected) {
       load('google', function () {
-        local.google(status, list, from, to, month, selected, get, row, button, local.dateAt, local.timeAt);
+        local.google(status, list, from, to, month, selected, get, row, button, local.dateAt, local.timeAt, provider);
       });
     }
     function get(path, binary, done) {

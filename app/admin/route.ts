@@ -106,11 +106,16 @@ async function googlePanel(config: SupabaseConfig, owner: string, token: string,
       <code>${escape(origin + callbackPath)}</code>`;
   }
   const connections = result.connections;
-  return ['calendar', 'drive'].map(provider => {
-    const name = provider === 'calendar' ? 'Calendar' : 'Drive';
+  const services = {
+    calendar: { name: 'Calendar', detail: 'Read events on your primary calendar.' },
+    drive: { name: 'Drive', detail: 'See files created or shared with StudyDeck. A new connection may have an empty list.' },
+    tasks: { name: 'Tasks', detail: 'Show the tasks and lists from Google Tasks on the tablet.' },
+  };
+  return Object.entries(services).map(([provider, { name, detail }]) => {
+    if (provider === 'tasks' && (!Array.isArray(result.providers) || !result.providers.includes('tasks'))) {
+      return '<article><h3>Google Tasks</h3><p>Google Tasks server setup is pending.</p></article>';
+    }
     const state = connections[provider];
-    const detail = provider === 'calendar' ? 'Read events on your primary calendar.' :
-      'See files created or shared with StudyDeck. A new connection may have an empty list.';
     const label = state === 'connected' ? 'Connected' : state === 'reauthorize' ? 'Consent expired' : 'Disconnected';
     const action = state === 'connected' ? 'Change ' + name + ' account' : 'Connect ' + name;
     return `<article><h3>Google ${name} · ${label}</h3><p>${detail}</p><div class="actions">
@@ -118,7 +123,7 @@ async function googlePanel(config: SupabaseConfig, owner: string, token: string,
       ${state === 'connected' && provider === 'drive' ? form('prepare-file', token, '<button>Create text file</button>') : ''}
       ${state ? form('disconnect-' + provider, token, '<button>Disconnect ' + name + '</button>') : ''}
       </div></article>`;
-  }).join('') + '<p>Disconnect removes the saved connection. Revoking access in your Google Account can disconnect both services.</p>';
+  }).join('') + '<p>Disconnect removes the saved connection. Revoking StudyDeck access in your Google Account can disconnect all Google services.</p>';
 }
 
 async function dashboard(client: AdminClient, token: string, email: string, options: {
@@ -200,7 +205,7 @@ export async function POST(request: NextRequest) {
 
   const { data, error } = await auth.client.auth.getUser();
   if (error || !data.user) return auth.apply(signIn(token, 'Sign in to manage tablets.', 401));
-  const integration = /^(connect|disconnect)-(calendar|drive)$/.exec(action || '');
+  const integration = /^(connect|disconnect)-(calendar|drive|tasks)$/.exec(action || '');
   if (integration || action === 'prepare-file' || action === 'create-file') {
     const provider = integration ? integration[2] : 'drive';
     const operation = integration ? (integration[1] === 'connect' ? 'begin' : 'disconnect')

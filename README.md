@@ -28,3 +28,5 @@ Open the hosted tablet page in Chrome, choose **Add to Home screen**, and launch
 4. Sign in to `/admin` on a laptop, choose **Connect Calendar** and **Connect Drive**, and approve each with the test account. On the paired tablet, open Calendar and Drive, then tap **Refresh**.
 
 Calendar reads your primary calendar. Drive shows files created by or granted to StudyDeck. Create a text file in Admin to try it. On private HTTP, Calendar shows busy times and Drive file names require HTTPS. Google may require consent again after seven days while the OAuth app is in Testing. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server)
+
+For **Tasks → Google Tasks**, enable the Google Tasks API in the same Cloud project and choose **Connect Tasks** in laptop Admin. Use the Google account that owns the tasks you see in Calendar. Google Tasks are read-only on the paired tablet over HTTPS.

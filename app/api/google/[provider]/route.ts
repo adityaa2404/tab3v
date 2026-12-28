@@ -7,7 +7,7 @@ import { supabaseConfig } from '../../../../src/server/supabase';
 export async function GET(request: NextRequest, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
   const origin = gatewayOrigin(request);
-  if (!origin || (provider !== 'calendar' && provider !== 'drive')) return apiError(404, 'UNKNOWN', 'Unknown service.');
+  if (!origin || !['calendar', 'drive', 'tasks'].includes(provider)) return apiError(404, 'UNKNOWN', 'Unknown service.');
   const session = await bootstrapDevice(request);
   if (!session.ok) return session;
   const device = await session.json();
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
   const status = device.integrations?.[provider];
   if (status !== 'connected') return json({ status: status === 'reauthorize' ? status : 'disconnected' });
   const secure = !!adminOrigin(request);
-  if (!secure && provider === 'drive') return json({ status: 'private' });
+  if (!secure && provider !== 'calendar') return json({ status: 'private' });
   const query = request.nextUrl.searchParams;
   const from = Number(query.get('from'));
   const to = Number(query.get('to'));
@@ -31,6 +31,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
   const items = result.items.filter(object).map(item => provider === 'calendar' ? {
     name: secure ? item.name : 'Busy', location: secure ? item.location : '',
     start: item.start, end: item.end, allDay: item.allDay,
+  } : provider === 'tasks' ? {
+    name: item.name, due: item.due, list: item.list, completed: item.completed === true,
   } : {
     id: item.id, name: item.name, modified: item.modified, mimeType: item.mimeType, size: item.size,
   });

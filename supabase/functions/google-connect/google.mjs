@@ -1,6 +1,7 @@
 const scopes = {
   calendar: 'https://www.googleapis.com/auth/calendar.events.readonly',
   drive: 'https://www.googleapis.com/auth/drive.file',
+  tasks: 'https://www.googleapis.com/auth/tasks.readonly',
 };
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
@@ -11,6 +12,7 @@ const base64url = data => btoa(String.fromCharCode(...new Uint8Array(data)))
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 const oauth = 'https://oauth2.googleapis.com/token';
 const drive = 'https://www.googleapis.com/drive/v3/files';
+const tasks = 'https://tasks.googleapis.com/tasks/v1';
 const redirectPath = '/integrations/google/callback';
 
 async function vault(secret, owner) {
@@ -68,6 +70,36 @@ async function list(provider, input, call) {
   return { status: 'connected', items, truncated: true };
 }
 
+async function listTasks(call) {
+  const listQuery = new URLSearchParams({ maxResults: '20', fields: 'nextPageToken,items(id,title)' });
+  const taskQuery = new URLSearchParams({
+    maxResults: '100', showCompleted: 'true', showHidden: 'true', showAssigned: 'true',
+    fields: 'nextPageToken,items(title,due,status)',
+  });
+  const result = await call(tasks + '/users/@me/lists?' + listQuery);
+  const lists = result.items || [];
+  const items = [];
+  let truncated = Boolean(result.nextPageToken);
+  for (let start = 0; start < lists.length; start += 5) {
+    const batch = lists.slice(start, start + 5);
+    const pages = await Promise.all(batch.map(list =>
+      call(tasks + '/lists/' + encodeURIComponent(list.id) + '/tasks?' + taskQuery)));
+    pages.forEach((page, index) => {
+      truncated ||= Boolean(page.nextPageToken);
+      for (const item of page.items || []) {
+        if (!item.title) continue;
+        items.push({
+          name: item.title, due: item.due?.slice(0, 10) || '', list: batch[index].title,
+          completed: item.status === 'completed',
+        });
+      }
+    });
+  }
+  items.sort((a, b) => Number(a.completed) - Number(b.completed) ||
+    (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name));
+  return { status: 'connected', items: items.slice(0, 300), truncated: truncated || items.length > 300 };
+}
+
 // The gateway supplies the verified owner and a browser binding derived from its HttpOnly cookie.
 export async function google(input, config, rpc, send = fetch) {
   const { owner, action, provider, binding, state, code } = input;
@@ -93,7 +125,7 @@ export async function google(input, config, rpc, send = fetch) {
     if (!response.ok) throw new Error('Google request failed');
     return response.json();
   }
-  if (action === 'status') return { status: 'ready', connections: await db('status', null) };
+  if (action === 'status') return { status: 'ready', connections: await db('status', null), providers: Object.keys(scopes) };
   if (action === 'finish') {
     if (input.redirect !== redirect || !binding || !/^[\w-]{43}$/.test(state)) return { status: 'expired' };
     const hash = hex(await sha(state + binding));
@@ -162,5 +194,5 @@ export async function google(input, config, rpc, send = fetch) {
     const ids = await call(drive + '/generateIds?count=1&space=drive');
     return { status: 'reserved', id: ids.ids[0] };
   }
-  return list(provider, input, call);
+  return provider === 'tasks' ? listTasks(call) : list(provider, input, call);
 }

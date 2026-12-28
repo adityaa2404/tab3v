@@ -13,10 +13,18 @@ const googleConfig = {
 async function googleRequest(url, options) {
   if (url.endsWith('/token')) {
     const provider = options.body.get('code') || options.body.get('refresh_token');
+    const scopes = { calendar: 'calendar.events.readonly', drive: 'drive.file', tasks: 'tasks.readonly' };
     return Response.json({ access_token: provider, refresh_token: provider,
-      scope: 'openid https://www.googleapis.com/auth/' + (provider === 'calendar' ? 'calendar.events.readonly' : 'drive.file') });
+      scope: 'openid https://www.googleapis.com/auth/' + scopes[provider] });
   }
   if (url.endsWith('/userinfo')) return Response.json({ sub: 'browser-test' });
+  if (url.includes('/users/@me/lists')) return Response.json({ items: [{ id: 'school', title: 'School' }] });
+  if (url.startsWith('https://tasks.googleapis.com/')) {
+    return Response.json({ items: [
+      { title: 'Solve <problems>', status: 'needsAction', due: '2026-12-30T00:00:00Z' },
+      { title: 'Set up revision list', status: 'completed' },
+    ] });
+  }
   if (url.includes('primary/events')) {
     const range = new URL(url).searchParams;
     const start = '2026-12-28T10:00:00+05:30';
