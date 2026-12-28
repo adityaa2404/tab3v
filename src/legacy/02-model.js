@@ -118,6 +118,9 @@
     var minutes = Math.floor(whole / 60) % 60;
     return seconds ? pad(hours) + ':' + pad(minutes) + ':' + pad(whole % 60) : pad(hours) + 'h ' + pad(minutes) + 'm';
   };
+  local.studyTime = function (time) {
+    return time > 0 && time < 1000 ? '<1s' : local.duration(time, time % 60000 >= 1000);
+  };
 
   function assigned(state, data, requireSubject) {
     var subject = record(state, 'subjects', data.subjectId);
@@ -421,14 +424,15 @@
     var existing = record(state, 'sessions', id);
     var kind = choice(data.kind, ['pomodoro', 'free'], 'timer type');
     var track = kind === 'pomodoro' || !!data.track;
-    var start = calendarTime(data.date, data.start);
-    var end = calendarTime(data.endDate || data.date, data.end);
-    var retain = existing && data.keepIntervals && kind === existing.kind && track === existing.tracked;
-    if (!retain && end > now) { local.invalid('Recorded study cannot end in the future.'); }
-    return saveSession(state, extend(assigned(state, data, track && !retain), {
+    var retain = existing && data.keepIntervals;
+    var keepCategory = retain && kind === existing.kind && track === existing.tracked;
+    var spans = retain ? existing.segments : [[calendarTime(data.date, data.start), calendarTime(data.endDate || data.date, data.end)]];
+    if (!retain && spans[0][1] > now) { local.invalid('Recorded study cannot end in the future.'); }
+    var requireSubject = track && (!keepCategory || !data.subjectId || data.subjectId !== existing.subjectId);
+    return saveSession(state, extend(assigned(state, data, requireSubject), {
       kind: kind, tracked: track, name: string(data.name, 200, 'Session title'),
-      notes: string(data.notes, 2000, 'Notes'), segments: retain ? existing.segments : [[start, end]],
-      completed: !!(retain && existing.completed), provenance: existing ? (retain ? existing.provenance : 'edited') : 'manual',
+      notes: string(data.notes, 2000, 'Notes'), segments: spans,
+      completed: !!(keepCategory && existing.completed), provenance: existing ? (keepCategory ? existing.provenance : 'edited') : 'manual',
       laps: existing ? existing.laps : []
     }), id);
   };
@@ -492,21 +496,23 @@
     return persist(state, 'tasks', task, id);
   };
 
+  local.rangeTime = function (segments, low, high) {
+    return segments.reduce(function (sum, span) {
+      return sum + Math.max(0, Math.min(span[1], high) - Math.max(span[0], low));
+    }, 0);
+  };
   local.summary = function (state, low, high, kind) {
     var result = { total: 0, pomodoro: 0, free: 0, completed: 0, subjects: {}, topics: {}, sessions: [] };
     local.rows(state, 'sessions', false).forEach(function (entry) {
-      var total = 0;
       if (!entry.tracked || (kind && kind !== entry.kind)) { return; }
-      entry.segments.forEach(function (span) {
-        total += Math.max(0, Math.min(span[1], high) - Math.max(span[0], low));
-      });
+      var end = entry.segments[entry.segments.length - 1][1];
+      if (entry.completed && end >= low && end < high) { result.completed += 1; }
+      var total = local.rangeTime(entry.segments, low, high);
       if (!total) { return; }
       result.total += total;
       result[entry.kind] += total;
       result.subjects[entry.subjectId] = (result.subjects[entry.subjectId] || 0) + total;
       if (entry.topicId) { result.topics[entry.topicId] = (result.topics[entry.topicId] || 0) + total; }
-      if (entry.completed && entry.segments[entry.segments.length - 1][1] > low &&
-          entry.segments[entry.segments.length - 1][1] <= high) { result.completed += 1; }
       result.sessions.push(entry);
     });
     return result;

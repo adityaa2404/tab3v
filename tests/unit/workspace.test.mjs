@@ -24,8 +24,10 @@ test('study at midnight credits the completed interval once, including after arc
   }, null, now + 120000));
   local.reconcile(state, now + 60000);
   const entry = local.rows(state, 'sessions', false)[0];
-  assert.equal(local.summary(state, now, now + 60000).completed, 1);
-  assert.equal(local.summary(state, now + 60000, now + local.day).completed, 0);
+  assert.equal(local.summary(state, now, now + 60000).completed, 0);
+  const next = local.summary(state, now + 60000, now + local.day);
+  assert.equal(next.total, 0);
+  assert.equal(next.completed, 1);
   local.archive(state, 'sessions', entry.id, true);
   assert.equal(local.summary(state, now, now + local.day).total, 0);
   local.archive(state, 'sessions', entry.id, false);
@@ -101,6 +103,27 @@ test('M5 monthly completion clamps February, retains the anchor and reopens safe
   assert.equal(local.completeTask(state, task.id, now).nextId, feb);
   const mar = local.completeTask(state, feb, local.calendarTime('2026-02-28')).nextId;
   assert.equal(state.entities.tasks[mar].due, '2026-03-31');
+});
+
+test('changing a utility session to tracked study keeps its exact saved intervals', () => {
+  const state = fresh();
+  local.startTimer(state, 'free', { mode: 'stopwatch' }, now);
+  local.timerAction(state, 'free', 'pause', now + 5000);
+  local.timerAction(state, 'free', 'resume', now + 15000);
+  local.timerAction(state, 'free', 'stop', now + 30000);
+  const saved = local.rows(state, 'sessions', false)[0];
+  assert.equal(local.summary(state, now, now + 30000).total, 0);
+  const edit = local.manualSession(state, {
+    kind: 'free', track: true, subjectId: 'seed-os', keepIntervals: true
+  }, saved.id, now + 30000);
+  assert.equal(edit.id, saved.id);
+  assert.equal(edit.provenance, 'edited');
+  assert.equal(JSON.stringify(edit.segments), JSON.stringify(saved.segments));
+  const summary = local.summary(state, now, now + 30000);
+  assert.equal(summary.subjects['seed-os'], 20000);
+  assert.equal(summary.free, 20000);
+  assert.equal(summary.completed, 0);
+  assert.equal(local.studyTime(summary.free), '00:00:20');
 });
 
 test('M6–7 event and resource restore is additive and excludes timer runtime and outbox', () => {

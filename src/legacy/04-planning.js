@@ -509,7 +509,7 @@
     }
     function dashboard(target, now) {
       if (!local.breathe && !modules.breathe) { load('breathe', null); }
-      var today = local.summary(ui.state(), local.calendarTime(local.dateAt(now)), now);
+      var today = local.summary(ui.state(), local.calendarTime(local.dateAt(now)), now + 1);
       var preferences = local.preferences(ui.state());
       var city = ui.select([['', 'Select city']].concat(studyCities.map(function (name) { return [name, name]; })),
         preferences.city || '', 'Weather city');
@@ -565,7 +565,7 @@
         ui.metric('Humidity', weather && typeof weather.humidity === 'number' ? weather.humidity + '%' : '—', weatherCaption),
         ui.metric('Sunrise / sunset', weather && weather.sunrise && weather.sunset ? weather.sunrise.slice(11) + ' / ' + weather.sunset.slice(11) : '—', 'Local time / IST'),
         speed, breathe,
-        ui.metric('Study today', local.duration(today.total), today.completed + ' Pomodoros completed'),
+        ui.metric('Study today', local.studyTime(today.total), today.completed + ' Pomodoros completed'),
         connectivity),
       tools(button('Study Overview', function () { ui.show('study'); }, 'primary-button'),
         measureButton, button('Environment settings', editTelemetry),

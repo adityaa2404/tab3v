@@ -84,6 +84,7 @@
     var launchData = { pomodoro: {}, free: {} };
     var pendingSetup = '';
     var timerNodes;
+    var historyMode = '';
     var timerTools = node('div', 'clock-controls');
     var footer = shell.get('deck-footer');
     timerTools.id = 'timer-tools';
@@ -108,8 +109,8 @@
       var pomodoro = state.timer_state.pomodoro;
       var free = state.timer_state.free;
       var active = [pomodoro, free].filter(function (timer) { return timer && timer.status !== 'ready'; });
-      var today = local.summary(state, local.calendarTime(local.dateAt(now)), now);
-      shell.get('work-today').textContent = local.duration(today.total);
+      var today = local.summary(state, local.calendarTime(local.dateAt(now)), now + 1);
+      shell.get('work-today').textContent = local.studyTime(today.total);
       shell.get('work-active').textContent = active.map(function (timer) {
         return (timer.kind === 'pomodoro' ? 'Pomodoro' : 'Free Timer') + ' · ' + (timer.status === 'paused' ? 'Paused' : 'Running');
       }).join(' / ') || 'No active session';
@@ -151,6 +152,14 @@
       });
     }
     function enter(name) {
+      if (name === 'study' && currentKey !== name) {
+        filters.studyPeriod = 'today';
+        filters.studyMode = historyMode;
+        filters.studyRank = 'subjects';
+        filters.heatSubject = '';
+        filters.historyArchived = false;
+        historyMode = '';
+      }
       currentKey = name;
       render(name);
       if (pendingSetup && state && name === (pendingSetup === 'pomodoro' ? 'pomodoro' : 'timer')) {
@@ -294,7 +303,8 @@
       ] : [
         field('mode', 'Mode', filters.freeMode || 'stopwatch', 'select', [['stopwatch', 'Count up'], ['countdown', 'Countdown']]),
         field('hours', 'Countdown hours', 0, 'number'), field('minutes', 'Countdown minutes', 25, 'number'),
-        field('seconds', 'Countdown seconds', 0, 'number'), field('track', 'Track as study', !!lead.subjectId, 'checkbox')
+        field('seconds', 'Countdown seconds', 0, 'number'),
+        field('track', 'Track as study', !!(lead.subjectId || !lead.taskId && prior && prior.track), 'checkbox')
       ];
       fields.push(field('sound', 'Ring on completion', prior && typeof prior.sound === 'boolean'
         ? prior.sound : local.preferences(state).sound !== false, 'checkbox'));
@@ -303,7 +313,10 @@
         return local.startTimer(latest, kind, data, Date.now());
       }, 'Start');
       if (focus) { append(editor, button('Test chime', function () { planning.sound(true); })); }
-      else { planning.countdown(inputs, prior); }
+      else {
+        inputs.subjectId.addEventListener('change', function () { inputs.track.checked = !!inputs.subjectId.value; }, false);
+        planning.countdown(inputs, prior);
+      }
     }
     function presetEditor(item) {
       var current = item || { focus: 25, short: 5, long: 15, target: 4 };
@@ -357,7 +370,7 @@
       var frame = node('div', 'work-time');
       var actions;
       var now = Date.now();
-      var today = local.summary(state, local.calendarTime(local.dateAt(now)), now, kind);
+      var today = local.summary(state, local.calendarTime(local.dateAt(now)), now + 1, kind);
       var tabBar = focus ? tools(presets, button('New preset', function () { presetEditor(); }),
         selected && button('Edit preset', function () { presetEditor(selected); }),
         selected && button('Archive preset', function () { archive('presets', selected); })) :
@@ -385,7 +398,7 @@
       } else {
         actions = tools(button('Start', function () { timerSetup(kind, timer, lead); }, 'primary-button'), skip);
       }
-      append(actions, button('History', function () { filters.studyMode = kind; show('study'); }),
+      append(actions, button('History', function () { historyMode = kind; show('study'); }),
         !focus && button(showSeconds ? 'Hide seconds' : 'Show seconds', function () {
           shell.freeSeconds(true);
           redraw();
@@ -449,7 +462,7 @@
         var dot = node('span', 'subject-dot');
         dot.style.backgroundColor = subject.color;
         tile.insertBefore(dot, tile.firstChild);
-        append(tile, node('strong', 'work-number', local.duration(aggregate.subjects[subject.id] || 0)),
+        append(tile, node('strong', 'work-number', local.studyTime(aggregate.subjects[subject.id] || 0)),
           bar(aggregate.subjects[subject.id] || 0, Math.max(3600000, aggregate.total), subject.color));
         list.appendChild(tile);
       });
@@ -532,7 +545,7 @@
       var starts = { hour: now - 3600000, today: today, '24h': now - local.day, week: now - 7 * local.day,
         thisWeek: today - ((new Date(today + 19800000).getUTCDay() + 6) % 7) * local.day, month: now - 30 * local.day };
       return period === 'custom' && filters.studyLow !== undefined
-        ? [filters.studyLow, Math.min(filters.studyHigh, now)] : [starts[period] || today, now];
+        ? [filters.studyLow, Math.min(filters.studyHigh, now + 1)] : [starts[period] || today, now + 1];
     }
     function renderStudy(target, now) {
       var filtersBox = tools();
@@ -549,7 +562,8 @@
       var side = node('section', 'work-section');
       var history = node('section', 'work-section work-history');
       var streak = 0;
-      var dayIndex = local.summary(state, today, now).total ? 0 : 1;
+      var daily = local.summary(state, today, now + 1);
+      var dayIndex = daily.total ? 0 : 1;
       var ranks = Object.keys(summary[filters.studyRank]).map(function (id) {
         return { id: id, amount: summary[filters.studyRank][id], name: titleOf(filters.studyRank, id) || 'Archived' };
       }).sort(function (a, b) { return b.amount - a.amount || a.name.localeCompare(b.name) || a.id.localeCompare(b.id); }).slice(0, 5);
@@ -578,17 +592,16 @@
       var selectedPeriod = filters.studyPeriod === 'custom' ? button('Change range', newRange) : null;
       append(filtersBox, period, selectedPeriod, mode, rank, button('Add study session', function () { sessionEditor(); }, 'primary-button'));
       append(target, filtersBox, append(node('div', 'work-metrics work-study-totals'),
-        metric('Recorded study', local.duration(summary.total)), metric('Pomodoro', local.duration(summary.pomodoro), summary.completed + ' completed'),
-        metric('Free Timer', local.duration(summary.free)), metric('This week', local.duration(week.total)), metric('Streak', streak + ' days')),
-      heatmap(now, today));
+        metric('Recorded study', local.studyTime(summary.total)), metric('Pomodoro', local.studyTime(summary.pomodoro), summary.completed + ' completed'),
+        metric('Free Timer', local.studyTime(summary.free)), metric('This week', local.studyTime(week.total)), metric('Streak', streak + ' days')));
       append(ranking, heading('Top 5 ' + filters.studyRank));
       ranks.forEach(function (item) {
-        append(ranking, row(item.name, local.duration(item.amount)), bar(item.amount, summary.total));
+        append(ranking, row(item.name, local.studyTime(item.amount)), bar(item.amount, summary.total));
       });
-      if (!ranks.length) { append(ranking, empty('No study was recorded in this range.')); }
+      if (!ranks.length) { append(ranking, empty('No time for these ' + filters.studyRank + ' in this range.')); }
       append(side, append(node('div', 'work-band'), heading('Study goals'), button('Add goal', function () { goalEditor(); })));
       local.rows(state, 'goals', false).forEach(function (goal) {
-        var progress = goal.period === 'weekly' ? week : local.summary(state, today, now);
+        var progress = goal.period === 'weekly' ? week : daily;
         var amount = goal.subjectId ? progress.subjects[goal.subjectId] || 0 : progress.total;
         append(side, row((goal.subjectId ? subjectName(goal.subjectId) : 'Overall') + ' · ' + goal.period,
           local.duration(amount) + ' / ' + local.duration(goal.minutes * 60000),
@@ -601,7 +614,7 @@
       append(side, heading('Upcoming', 'h3'));
       planning.upcoming(now, 1).forEach(function (entry) { append(side, row(entry.item.name, 'Calendar draft · ' + local.dateAt(entry.start))); });
       planning.important(now, 3).forEach(function (task) { append(side, row(task.name, 'P' + task.priority + ' · ' + (task.due || 'No date'))); });
-      append(target, split(ranking, side));
+      append(target, split(ranking, side), heatmap(now, today));
       append(history, append(node('div', 'work-band'), heading('Study history'),
         button(filters.historyArchived ? 'Active history' : 'Archived history', function () { filters.historyArchived = !filters.historyArchived; redraw(); })));
       var entries = local.rows(state, 'sessions', filters.historyArchived).filter(function (entry) {
@@ -609,8 +622,11 @@
           return span[0] < range[1] && span[1] > range[0];
         });
       }).sort(function (a, b) { return b.segments[0][0] - a.segments[0][0]; });
+      if (entries.some(function (entry) { return !entry.tracked; })) {
+        append(history, quiet('Utility timers count as study after you edit them and choose Track as study.'));
+      }
       entries.forEach(function (entry) {
-        var duration = entry.segments.reduce(function (total, span) { return total + span[1] - span[0]; }, 0);
+        var duration = local.rangeTime(entry.segments, range[0], range[1]);
         append(history, row(entry.name || (entry.tracked ? subjectName(entry.subjectId) +
           (entry.topicId ? ' · ' + titleOf('topics', entry.topicId) : '') : 'Utility timer'),
           local.dateAt(entry.segments[0][0]) + ' · ' + local.duration(duration, true) +

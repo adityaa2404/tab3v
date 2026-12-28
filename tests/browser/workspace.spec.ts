@@ -196,6 +196,67 @@ test('fullscreen leaves the first tap available and centers the timer and dashbo
   await expect(page).toHaveURL(/#study$/);
 });
 
+test('Dashboard and Study Overview agree after using timer history and changing filters', async ({ page }) => {
+  const { click, dialog, save, panel } = controls(page);
+  const now = new Date('2026-12-28T06:00:00Z');
+  await page.clock.install({ time: new Date(now.getTime() - 1000) });
+  await page.clock.pauseAt(now);
+  await page.goto('/#pomodoro');
+  for (const subject of ['OS', 'DBMS']) {
+    await click('Start');
+    await dialog.getByLabel('Subject', { exact: true }).selectOption({ label: subject });
+    await dialog.getByLabel('Focus minutes').fill('1');
+    await dialog.getByLabel('Ring on completion').uncheck();
+    await save();
+    await page.clock.fastForward(61000);
+    await click('Skip break');
+  }
+  await panel('timer');
+  await click('Start');
+  await dialog.getByRole('button', { name: 'Study details', exact: true }).click();
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ label: 'OS' });
+  await expect(dialog.getByLabel('Track as study')).toBeChecked();
+  await save();
+  await page.clock.fastForward(30000);
+  await click('Stop & Save');
+
+  await click('Start');
+  await dialog.getByLabel('Subject', { exact: true }).selectOption('');
+  await expect(dialog.getByLabel('Track as study')).not.toBeChecked();
+  await save();
+  await page.clock.fastForward(15000);
+  await click('Stop & Save');
+  await click('History');
+  await expect(page.getByLabel('Study mode')).toHaveValue('free');
+  await page.getByLabel('Study timeframe').selectOption('week');
+  await page.getByLabel('Ranking', { exact: true }).selectOption('topics');
+
+  await panel('dashboard');
+  const today = page.locator('#work-dashboard .work-metric').filter({ hasText: 'Study today' });
+  await expect(today).toContainText('00:02:30');
+  await expect(today).toContainText('2 Pomodoros completed');
+  await click('Study Overview');
+  const study = page.locator('#work-study');
+  await expect(study.getByLabel('Study mode')).toHaveValue('');
+  await expect(study.getByLabel('Study timeframe')).toHaveValue('today');
+  const metrics = study.locator('.work-study-totals');
+  await expect(metrics).toContainText('00:02:30');
+  await expect(metrics).toContainText('2 completed');
+  const ranking = study.getByRole('heading', { name: 'Top 5 subjects' }).locator('..');
+  await expect(ranking.locator('.work-row').nth(0)).toContainText('OS');
+  await expect(ranking.locator('.work-row').nth(0)).toContainText('00:01:30');
+  await expect(ranking.locator('.work-row').nth(1)).toContainText('DBMS');
+  await expect(ranking.locator('.work-row')).toHaveCount(2);
+
+  const utility = study.locator('.work-history .work-row').filter({ hasText: 'Utility timer' });
+  await utility.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByLabel('Subject', { exact: true }).selectOption({ label: 'DBMS' });
+  await dialog.getByLabel('Track as study').check();
+  await save();
+  await expect(metrics).toContainText('00:02:45');
+  await expect(ranking.locator('.work-row').nth(1)).toContainText('00:01:15');
+});
+
 test('Study Overview heatmap shows recorded days and filters by subject and timer mode', async ({ page }) => {
   const { click, dialog, save } = controls(page);
   await page.clock.setFixedTime(new Date('2026-12-27T06:30:00Z'));

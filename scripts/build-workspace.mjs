@@ -22,8 +22,10 @@ const helpers = /^(?:calendarTime|timerAction|manualSession|startTimer|updateLap
 // Give the shared browser globals short local names in the generated ES5 bundle.
 const body = Object.values(sources).join('\n;\n')
   .replace(/\.(getAttribute|setAttribute)\('aria-label'(?=[,)])/g, '.$1(ariaLabel')
-  .replace(/\.addEventListener\('click',/g, '.addEventListener(clickEvent,');
-const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click";\n' + body + '\n}(window,document));';
+  .replace(/\.addEventListener\('click',/g, '.addEventListener(clickEvent,')
+  .replace(/\.addEventListener\(/g, '[listen](');
+const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click", listen = "addEventListener";\n'
+  + body + '\n}(window,document));';
 const { code } = await minify(bundle, {
   ecma: 5, toplevel: true, compress: { passes: 3 }, mangle: { properties: { regex: helpers } }
 });
