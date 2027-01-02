@@ -257,13 +257,16 @@ test('Dashboard and Study Overview agree after using timer history and changing 
   await expect(ranking.locator('.work-row').nth(1)).toContainText('00:01:15');
 });
 
-test('Study Overview heatmap shows recorded days and filters by subject and timer mode', async ({ page }) => {
+test('Study Overview heatmap and Calendar show daily study time across midnight', async ({ page }) => {
   const { click, dialog, save } = controls(page);
   await page.clock.setFixedTime(new Date('2026-12-27T06:30:00Z'));
   await page.goto('/#study');
   const heatmap = page.locator('.heatmap-wrap');
   await expect(heatmap.getByRole('heading', { name: /Study heatmap/ })).toBeInViewport();
-  await expect(heatmap.locator('.work-heatmap span')).toHaveCount(28);
+  const days = heatmap.getByRole('button');
+  const reading = heatmap.getByRole('status');
+  await expect(days).toHaveCount(28);
+  await expect(reading).toHaveText('2026-12-27 · 00h 00m studied');
   const subjects = heatmap.getByLabel('Heatmap subject');
   await expect(subjects).toHaveValue('');
 
@@ -275,14 +278,39 @@ test('Study Overview heatmap shows recorded days and filters by subject and time
   await dialog.getByLabel('End date').fill('2026-12-27');
   await dialog.getByLabel('End time').fill('00:40');
   await save();
-  await expect(heatmap.locator('span.heat-1')).toHaveAttribute('title', '2026-12-26 · 00h 25m');
-  await expect(heatmap.locator('span.heat-2')).toHaveAttribute('title', '2026-12-27 · 00h 40m');
+  const yesterday = heatmap.getByRole('button', { name: '2026-12-26 · 00h 25m' });
+  await expect(yesterday).toHaveCSS('background-color', 'rgb(17, 87, 53)');
+  await expect(days.last()).toHaveCSS('background-color', 'rgb(21, 132, 71)');
+  await expect(reading).toHaveText('2026-12-27 · 00h 40m studied');
+  await yesterday.tap();
+  await expect(yesterday).toHaveAttribute('aria-pressed', 'true');
+  await expect(reading).toHaveText('2026-12-26 · 00h 25m studied');
+  await days.first().tap();
+  await expect(reading).toHaveText('2026-11-30 · 00h 00m studied');
+  await days.last().click();
+  await expect(reading).toHaveText('2026-12-27 · 00h 40m studied');
   await subjects.selectOption({ index: 2 });
-  await expect(heatmap.locator('span.heat-0')).toHaveCount(28);
+  await expect(heatmap.locator('.heat-0')).toHaveCount(28);
+  await expect(reading).toHaveText('2026-12-27 · 00h 00m studied');
   await subjects.selectOption(selected);
-  await expect(heatmap.locator('span.heat-0')).toHaveCount(26);
+  await expect(heatmap.locator('.heat-0')).toHaveCount(26);
+  await yesterday.press('Enter');
   await page.getByLabel('Study mode').selectOption('pomodoro');
-  await expect(heatmap.locator('span.heat-0')).toHaveCount(28);
+  await expect(heatmap.locator('.heat-0')).toHaveCount(28);
+  await expect(reading).toHaveText('2026-12-26 · 00h 00m studied');
+  await page.getByLabel('Study mode').selectOption('');
+  await expect(reading).toHaveText('2026-12-26 · 00h 25m studied');
+
+  await page.goto('/#calendar');
+  const calendar = page.locator('#work-calendar');
+  const studied = calendar.getByText(/^Studied /);
+  await expect(studied).toHaveText('Studied 00h 40m');
+  await calendar.getByRole('button', { name: '2026-12-26' }).tap();
+  await expect(studied).toHaveText('Studied 00h 25m');
+  await calendar.getByRole('button', { name: '2026-12-25' }).click();
+  await expect(studied).toHaveText('Studied 00h 00m');
+  await calendar.getByRole('button', { name: 'Today', exact: true }).tap();
+  await expect(studied).toHaveText('Studied 00h 40m');
 });
 
 test('selecting a city shows its weather icon and remembers the city after reload', async ({ page }) => {

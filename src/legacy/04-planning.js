@@ -206,6 +206,7 @@
     function calendar(target, now) {
       var selected = filters.calendarDate || local.dateAt(now);
       var stamp = local.calendarTime(selected);
+      var studied = local.summary(ui.state(), stamp, Math.min(stamp + local.day, now + 1)).total;
       var monday = stamp - (((new Date(stamp + 19800000).getUTCDay() + 6) % 7) * local.day);
       var month = selected.slice(0, 7);
       var first = local.calendarTime(month + '-01');
@@ -228,6 +229,7 @@
         button('Today', function () { filters.calendarDate = ''; ui.redraw(); }),
         button(monthView ? 'Next month' : 'Next date', function () { move(1); }));
       append(target, append(node('div', 'work-band'), append(node('div'), heading(selected), cloud),
+        node('strong', 'work-heading', 'Studied ' + local.studyTime(studied)),
         tools(button('New draft', function () { editDraft(null, selected); }, 'primary-button'))),
       append(node('div', 'work-band'), tabs([['agenda', 'Agenda'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['archived', 'Archived']],
         calendarMode, function (mode) { filters.calendar = mode; ui.redraw(); }), !monthView && nav));

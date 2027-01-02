@@ -496,9 +496,19 @@
       }));
       var subject = select(options, filters.heatSubject, 'Heatmap subject');
       var cells = node('div', 'work-heatmap');
+      var reading = node('p', 'work-number');
+      reading.setAttribute('role', 'status');
       var first = today - 27 * local.day;
       var days = [];
       var index;
+      var selected;
+      function choose() {
+        if (selected) { selected.setAttribute('aria-pressed', 'false'); }
+        selected = this;
+        selected.setAttribute('aria-pressed', 'true');
+        filters.heatDate = selected.title.slice(0, 10);
+        reading.textContent = selected.title + ' studied';
+      }
       local.summary(state, first, now, filters.studyMode).sessions.forEach(function (entry) {
         if (subject.value && entry.subjectId !== subject.value) { return; }
         entry.segments.forEach(function (span) {
@@ -514,11 +524,17 @@
       });
       for (index = 0; index < 28; index += 1) {
         var total = days[index] || 0;
-        append(cells, node('span', 'heat-' + Math.min(4, Math.ceil(total / 1800000)))).lastChild.title =
-          local.dateAt(first + index * local.day) + ' · ' + local.duration(total);
+        var date = local.dateAt(first + index * local.day);
+        var cell = button(date.slice(-2), choose, 'heat-' + Math.min(4, Math.ceil(total / 1800000)));
+        cell.title = date + ' · ' + local.studyTime(total);
+        cell.setAttribute('aria-label', cell.title);
+        cell.setAttribute('aria-pressed', 'false');
+        cells.appendChild(cell);
+        if (date === filters.heatDate) { choose.call(cell); }
       }
+      if (!selected) { choose.call(cells.lastChild); }
       subject.addEventListener('change', function () { filters.heatSubject = subject.value; redraw(); }, false);
-      return append(node('section', 'heatmap-wrap'), append(node('div', 'work-band'), heading('Study heatmap · Last 28 days'), subject), cells);
+      return append(node('section', 'heatmap-wrap'), append(node('div', 'work-band'), heading('Study heatmap · Last 28 days'), subject), reading, cells);
     }
 
     function sessionEditor(item) {

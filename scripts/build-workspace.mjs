@@ -23,8 +23,10 @@ const helpers = /^(?:calendarTime|timerAction|manualSession|startTimer|updateLap
 const body = Object.values(sources).join('\n;\n')
   .replace(/\.(getAttribute|setAttribute)\('aria-label'(?=[,)])/g, '.$1(ariaLabel')
   .replace(/\.addEventListener\('click',/g, '.addEventListener(clickEvent,')
+  .replace(/\.textContent\b/g, '[textContentKey]')
+  .replace(/\.preventDefault\(\)/g, '[preventKey]()')
   .replace(/\.addEventListener\(/g, '[listen](');
-const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click", listen = "addEventListener";\n'
+const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click", listen = "addEventListener", textContentKey = "textContent", preventKey = "preventDefault";\n'
   + body + '\n}(window,document));';
 const { code } = await minify(bundle, {
   ecma: 5, toplevel: true, compress: { passes: 3 }, mangle: { properties: { regex: helpers } }
