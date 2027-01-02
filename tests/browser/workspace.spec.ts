@@ -266,6 +266,11 @@ test('Study Overview heatmap and Calendar show daily study time across midnight'
   const days = heatmap.getByRole('button');
   const reading = heatmap.getByRole('status');
   await expect(days).toHaveCount(28);
+  await expect(days).toHaveText(Array(28).fill(''));
+  const shades = await heatmap.locator('i').evaluateAll(swatches =>
+    swatches.map(swatch => getComputedStyle(swatch).backgroundColor));
+  expect(new Set(shades).size).toBe(8);
+  const emptyDays = heatmap.getByRole('button', { name: /00h 00m$/ });
   await expect(reading).toHaveText('2026-12-27 · 00h 00m studied');
   const subjects = heatmap.getByLabel('Heatmap subject');
   await expect(subjects).toHaveValue('');
@@ -279,8 +284,9 @@ test('Study Overview heatmap and Calendar show daily study time across midnight'
   await dialog.getByLabel('End time').fill('00:40');
   await save();
   const yesterday = heatmap.getByRole('button', { name: '2026-12-26 · 00h 25m' });
-  await expect(yesterday).toHaveCSS('background-color', 'rgb(17, 87, 53)');
-  await expect(days.last()).toHaveCSS('background-color', 'rgb(21, 132, 71)');
+  await expect(days.first()).toHaveCSS('background-color', shades[0]);
+  await expect(yesterday).toHaveCSS('background-color', shades[2]);
+  await expect(days.last()).toHaveCSS('background-color', shades[3]);
   await expect(reading).toHaveText('2026-12-27 · 00h 40m studied');
   await yesterday.tap();
   await expect(yesterday).toHaveAttribute('aria-pressed', 'true');
@@ -290,16 +296,29 @@ test('Study Overview heatmap and Calendar show daily study time across midnight'
   await days.last().click();
   await expect(reading).toHaveText('2026-12-27 · 00h 40m studied');
   await subjects.selectOption({ index: 2 });
-  await expect(heatmap.locator('.heat-0')).toHaveCount(28);
+  await expect(emptyDays).toHaveCount(28);
   await expect(reading).toHaveText('2026-12-27 · 00h 00m studied');
   await subjects.selectOption(selected);
-  await expect(heatmap.locator('.heat-0')).toHaveCount(26);
+  await expect(emptyDays).toHaveCount(26);
   await yesterday.press('Enter');
   await page.getByLabel('Study mode').selectOption('pomodoro');
-  await expect(heatmap.locator('.heat-0')).toHaveCount(28);
+  await expect(emptyDays).toHaveCount(28);
   await expect(reading).toHaveText('2026-12-26 · 00h 00m studied');
   await page.getByLabel('Study mode').selectOption('');
   await expect(reading).toHaveText('2026-12-26 · 00h 25m studied');
+
+  for (const [index, end] of ['00:01', '00:15', '00:30', '01:00', '02:00', '04:00', '06:00', '08:00'].entries()) {
+    const date = '2026-12-' + (24 - index);
+    await click('Add study session');
+    await dialog.getByLabel('Subject', { exact: true }).selectOption(selected);
+    await dialog.getByLabel('Start date').fill(date);
+    await dialog.getByLabel('Start time').fill('00:00');
+    await dialog.getByLabel('End date').fill(date);
+    await dialog.getByLabel('End time').fill(end);
+    await save();
+    const day = heatmap.getByRole('button', { name: new RegExp('^' + date) });
+    await expect(day).toHaveCSS('background-color', shades[Math.min(index + 1, 7)]);
+  }
 
   await page.goto('/#calendar');
   const calendar = page.locator('#work-calendar');

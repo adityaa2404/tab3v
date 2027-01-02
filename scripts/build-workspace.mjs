@@ -25,8 +25,9 @@ const body = Object.values(sources).join('\n;\n')
   .replace(/\.addEventListener\('click',/g, '.addEventListener(clickEvent,')
   .replace(/\.textContent\b/g, '[textContentKey]')
   .replace(/\.preventDefault\(\)/g, '[preventKey]()')
+  .replace(/\.setAttribute\(/g, '[setAttr](')
   .replace(/\.addEventListener\(/g, '[listen](');
-const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click", listen = "addEventListener", textContentKey = "textContent", preventKey = "preventDefault";\n'
+const bundle = '(function(window,document){\nvar ariaLabel = "aria-label", clickEvent = "click", listen = "addEventListener", textContentKey = "textContent", preventKey = "preventDefault", setAttr = "setAttribute";\n'
   + body + '\n}(window,document));';
 const { code } = await minify(bundle, {
   ecma: 5, toplevel: true, compress: { passes: 3 }, mangle: { properties: { regex: helpers } }

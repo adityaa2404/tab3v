@@ -498,6 +498,15 @@
       var cells = node('div', 'work-heatmap');
       var reading = node('p', 'work-number');
       reading.setAttribute('role', 'status');
+      var scale = node('div', 'work-meta', '0 ');
+      var greens = '14221c 11452e 126039 118047 16a155 37c66b 72e591 b0ffba'.split(' ');
+      var minutes = [15, 30, 60, 120, 240, 360];
+      function shade(element, level) {
+        element.style.backgroundColor = '#' + greens[level];
+        return element;
+      }
+      greens.forEach(function (_, level) { append(scale, shade(node('i'), level)); });
+      append(scale, node('span', '', ' 6h+'));
       var first = today - 27 * local.day;
       var days = [];
       var index;
@@ -525,7 +534,9 @@
       for (index = 0; index < 28; index += 1) {
         var total = days[index] || 0;
         var date = local.dateAt(first + index * local.day);
-        var cell = button(date.slice(-2), choose, 'heat-' + Math.min(4, Math.ceil(total / 1800000)));
+        var level = 0;
+        while (level < minutes.length && total >= minutes[level] * 60000) { level += 1; }
+        var cell = shade(button('', choose), total ? level + 1 : 0);
         cell.title = date + ' · ' + local.studyTime(total);
         cell.setAttribute('aria-label', cell.title);
         cell.setAttribute('aria-pressed', 'false');
@@ -534,7 +545,8 @@
       }
       if (!selected) { choose.call(cells.lastChild); }
       subject.addEventListener('change', function () { filters.heatSubject = subject.value; redraw(); }, false);
-      return append(node('section', 'heatmap-wrap'), append(node('div', 'work-band'), heading('Study heatmap · Last 28 days'), subject), reading, cells);
+      return append(node('section', 'heatmap-wrap'), append(node('div', 'work-band'), heading('Study heatmap · Last 28 days'), subject),
+        append(node('div', 'work-band'), reading, scale), cells);
     }
 
     function sessionEditor(item) {
